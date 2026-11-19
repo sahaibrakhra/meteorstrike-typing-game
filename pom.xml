@@ -3,13 +3,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.game</groupId>
-    <artifactId>javafx-game</artifactId>
+    <groupId>meteorstrike</groupId>
+    <artifactId>meteor-strike</artifactId>
     <version>1.0-SNAPSHOT</version>
 
     <properties>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -20,6 +19,13 @@
             <artifactId>javafx-controls</artifactId>
             <version>25</version>
         </dependency>
+        <!-- JavaFX FXML (loads Scene Builder screens) -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>25</version>
+        </dependency>
+        <!-- JavaFX Media (AudioClip and MediaPlayer for sound) -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-media</artifactId>
@@ -44,13 +50,20 @@
 
     <build>
         <plugins>
-            <!-- JavaFX Maven Plugin to run the game easily -->
+            <!-- Runs JUnit 5 tests with mvnw test -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
+
+            <!-- JavaFX Maven Plugin to run the game with mvnw javafx:run -->
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.game.Main</mainClass>
+                    <mainClass>meteorstrike.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>
