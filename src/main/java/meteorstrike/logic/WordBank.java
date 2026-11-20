@@ -11,7 +11,7 @@ import java.util.Scanner;
 import java.util.Random;
 
 /**
- * Loads words from a file and sorts them into difficulty tiers (1 to 4).
+ * Loads words from a file (inside main/resources/words) and sorts them into difficulty tiers (1 to 4).
  *
  * @author Mayar Al Jawhary
  */
