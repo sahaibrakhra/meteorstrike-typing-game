@@ -1,0 +1,12 @@
+1,cat
+1,star
+1,moon
+2,planet
+2,rocket
+2,comet
+3,asteroid
+3,galaxy
+3,meteor
+4,telescope
+4,astronaut
+4,spaceship
