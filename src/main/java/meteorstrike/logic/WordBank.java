@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
+import java.util.Random;
 
 /**
  * Loads words from a file and sorts them into difficulty tiers (1 to 4).
@@ -17,6 +18,7 @@ import java.util.Scanner;
 public class WordBank {
     // Store map from tier to list of words
     private Map<Integer, List<String>> wordsByTier = new HashMap<>();
+    private Random random = new Random();
 
     /**
      * Loads words from a "tier,word" file in resources.
@@ -79,6 +81,23 @@ public class WordBank {
             // Ensure the file closes even if an exception occurs
             sc.close();
         }
+    }
+
+    /**
+     * Returns a random word from the specified tier.
+     *
+     * @param tier the difficulty tier (1 to 4)
+     * @return a random word from the specified tier
+     * @throws IllegalArgumentException if no words are available for the given tier
+     */
+    public String getRandomWord(int tier){
+        // Get and verify words for the specified tier
+        List<String> words = wordsByTier.get(tier);
+        if(words == null || words.isEmpty()){
+            throw new IllegalArgumentException("No words available for tier: " + tier);
+        }
+        // Return a random word from the list
+        return words.get(random.nextInt(words.size()));
     }
 
 }
