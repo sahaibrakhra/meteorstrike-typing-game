@@ -1,9 +1,102 @@
 package meteorstrike.logic;
 
 /**
- * issue #12
+ * Holds settings for one level which are speed, spawn rate, asteroids to clear,
+ * word tier and whether it has a boss. Level 0 will represent the tutorial.
  *
- * @author whoever
+ * @author Mayar Al Jawhary
  */
 public class Level {
+    public static final int TUTORIAL_LEVEL = 0;
+    public static final int MAX_LEVEL = 5;
+    public static final String TUTORIAL_WORD = "asteroid";
+
+    private int levelNumber;
+    private double baseSpeed;
+    private double spawnRate;
+    private int requiredAsteroids;
+    private boolean hasBoss;
+    private int wordTier;
+
+    /**
+     * Creates a level with the settings for the given level number.
+     *
+     * @param num the level number (0 to 5)
+     * @throws IllegalArgumentException if the number is outside 0 to 5
+     */
+    public Level(int num) {
+    }
+
+    /**
+     * Returns the speed multiplier for the given difficulty.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return the multiplier to apply to asteroid speed
+     */
+    public double getDifficultyMultiplier(Difficulty difficulty) {
+        return 1.0;
+    }
+
+    /**
+     * Returns whether this level has a boss fight.
+     *
+     * @return true if this level has a boss
+     */
+    public boolean isBossLevel() {
+        return hasBoss;
+    }
+
+    /**
+     * Returns whether this level is the tutorial.
+     *
+     * @return true if this is level 0
+     */
+    public boolean isTutorial() {
+        return false;
+    }
+
+    /**
+     * Returns the level number.
+     *
+     * @return the level number
+     */
+    public int getLevelNumber() {
+        return levelNumber;
+    }
+
+    /**
+     * Returns the base falling speed of asteroids.
+     *
+     * @return the base speed
+     */
+    public double getBaseSpeed() {
+        return baseSpeed;
+    }
+
+    /**
+     * Returns the time between asteroid spawns.
+     *
+     * @return seconds between spawns
+     */
+    public double getSpawnRate() {
+        return spawnRate;
+    }
+
+    /**
+     * Returns how many asteroids must be destroyed to clear the level.
+     *
+     * @return the number of asteroids required
+     */
+    public int getRequiredAsteroids() {
+        return requiredAsteroids;
+    }
+
+    /**
+     * Returns the word tier used for this level.
+     *
+     * @return the word tier (0 for the tutorial)
+     */
+    public int getWordTier() {
+        return wordTier;
+    }
 }
