@@ -1,5 +1,8 @@
 package meteorstrike.logic;
 
+// Imports
+
+
 /**
  * Holds settings for one level which are speed, spawn rate, asteroids to clear,
  * word tier and whether it has a boss. Level 0 will represent the tutorial.
@@ -10,6 +13,7 @@ public class Level {
     public static final int TUTORIAL_LEVEL = 0;
     public static final int MAX_LEVEL = 5;
     public static final String TUTORIAL_WORD = "asteroid";
+    private static final double[] SPEEDS = {1.0, 1.2, 1.4, 1.6, 1.8, 2.0};
 
     private int levelNumber;
     private double baseSpeed;
@@ -25,6 +29,9 @@ public class Level {
      * @throws IllegalArgumentException if the number is outside 0 to 5
      */
     public Level(int num) {
+        if (num < TUTORIAL_LEVEL || num > MAX_LEVEL) {
+            throw new IllegalArgumentException("Level number must be between 0 and 5");
+        }
     }
 
     /**
