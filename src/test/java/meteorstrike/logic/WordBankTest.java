@@ -68,7 +68,7 @@ public class WordBankTest {
     /** A word with non-letter characters throws. */
     @Test
     public void nonLetterWordThrows() {
-        assertThrows(IllegalArgumentException.class, () -> bank.loadBank("/words/bad_word.txt"));
+        assertThrows(IllegalArgumentException.class, () -> bank.loadBank("/words/bad_words.txt"));
     }
 
     /** Asking for a tier with no words throws. */
