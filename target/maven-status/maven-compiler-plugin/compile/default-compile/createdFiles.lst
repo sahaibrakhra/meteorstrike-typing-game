@@ -14,6 +14,7 @@ meteorstrike\logic\Asteroid.class
 meteorstrike\logic\Boss.class
 meteorstrike\logic\GlobalSettings.class
 meteorstrike\logic\Statistics.class
+meteorstrike\logic\Progress$Settings.class
 meteorstrike\logic\HighScoreEntry.class
 meteorstrike\logic\GameLoop.class
 meteorstrike\logic\Level.class
