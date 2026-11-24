@@ -1,7 +1,5 @@
 package meteorstrike.logic;
 
-// Imports
-
 
 /**
  * Holds settings for one level which are speed, spawn rate, asteroids to clear,
@@ -79,7 +77,7 @@ public class Level {
      * @return true if this is level 0
      */
     public boolean isTutorial() {
-        return false;
+        return levelNumber == TUTORIAL_LEVEL;
     }
 
     /**
