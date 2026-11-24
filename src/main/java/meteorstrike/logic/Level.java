@@ -52,7 +52,16 @@ public class Level {
      * @return the multiplier to apply to asteroid speed
      */
     public double getDifficultyMultiplier(Difficulty difficulty) {
-        return 1.0;
+        switch (difficulty) {
+            case NORMAL:
+                return 1.0;
+            case MEDIUM:
+                return 1.25;
+            case HARDCORE:
+                return 1.5;
+            default:
+                throw new IllegalArgumentException("Unknown difficulty: " + difficulty);
+        }
     }
 
     /**
