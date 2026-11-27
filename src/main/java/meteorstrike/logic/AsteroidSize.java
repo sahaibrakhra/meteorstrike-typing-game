@@ -1,11 +1,14 @@
 package meteorstrike.logic;
 
 /**
- *  issue #8.
+ * The size categories of an asteroid. Each size is worth a different number
+ * of points (FR 80-82) and removes a different number of shield bars when it
+ * hits the planet.
  *
- * @author Ettore
+ * <p>Parts of this file were generated with Claude (Anthropic).</p>
+ *
+ * @author Ettore Woods
  */
-
 public enum AsteroidSize {
     /** A small asteroid worth 10 points. */
     SMALL(10, 1),
@@ -29,5 +32,23 @@ public enum AsteroidSize {
     AsteroidSize(int points, int damage) {
         this.points = points;
         this.damage = damage;
+    }
+
+    /**
+     * Returns the points awarded for destroying this size.
+     *
+     * @return the point value
+     */
+    public int getPoints() {
+        return points;
+    }
+
+    /**
+     * Returns the shield damage this size deals to the planet.
+     *
+     * @return the number of shield bars removed
+     */
+    public int getDamage() {
+        return damage;
     }
 }
