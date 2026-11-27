@@ -24,8 +24,8 @@ public class Asteroid {
     /** The size category, which sets points and damage. */
     private final AsteroidSize size;
 
-    /** Whether typing this word grants a powerup. */
-    private final boolean powerUp;
+    /** The powerup this asteroid grants, or NONE for a generic asteroid. */
+    private final PowerUp powerUp;
 
     /** Horizontal position in pixels. */
     private double xPos;
@@ -62,7 +62,7 @@ public class Asteroid {
      * @throws IllegalArgumentException if word is null or empty, size is null,
      *                                  or velocity is negative
      */
-    public Asteroid(String word, AsteroidSize size, double x, double velocity, boolean powerUp) {
+    public Asteroid(String word, AsteroidSize size, double x, double velocity, PowerUp powerUp) {
         if (word == null || word.isEmpty()) {
             throw new IllegalArgumentException("word must not be empty");
         }
@@ -227,6 +227,15 @@ public class Asteroid {
      * @return true if typing its word grants a powerup
      */
     public boolean isPowerUp() {
+        return powerUp != PowerUp.NONE;
+    }
+    
+    /**
+     * Returns the powerup type, which also sets the asteroid's colour.
+     *
+     * @return the powerup, never null
+     */
+    public PowerUp getPowerUp() {
         return powerUp;
     }
 
