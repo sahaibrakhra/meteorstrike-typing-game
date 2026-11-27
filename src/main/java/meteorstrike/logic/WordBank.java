@@ -20,6 +20,10 @@ public class WordBank {
     private Map<Integer, List<String>> wordsByTier = new HashMap<>();
     private Random random = new Random();
 
+    // To track recent words
+    private static final int NO_REPEAT_COUNT = 20;
+    private List<String> recentWords = new ArrayList<>();
+
     /**
      * Loads words from a "tier,word" file in resources.
      *
@@ -34,6 +38,9 @@ public class WordBank {
 
         // Clear map to prevent leaks from previous loads
         wordsByTier.clear();
+
+        // Clear recent words list
+        recentWords.clear();
 
         // Wrap in a reader
         Scanner sc = new Scanner(in, StandardCharsets.UTF_8.name());
@@ -83,12 +90,12 @@ public class WordBank {
         }
     }
 
-    /**
-     * Returns a random word from the specified tier.
+      /**
+     * Returns a random word from the given tier, avoiding the last 20 words returned.
      *
      * @param tier the difficulty tier (1 to 4)
-     * @return a random word from the specified tier
-     * @throws IllegalArgumentException if no words are available for the given tier
+     * @return a random word from that tier
+     * @throws IllegalArgumentException if the tier has no words
      */
     public String getRandomWord(int tier){
         // Get and verify words for the specified tier
@@ -96,8 +103,30 @@ public class WordBank {
         if(words == null || words.isEmpty()){
             throw new IllegalArgumentException("No words available for tier: " + tier);
         }
-        // Return a random word from the list
-        return words.get(random.nextInt(words.size()));
-    }
 
+        // Pick random words, removing each recent one from the pool so the loop is guranteed to halt
+        List<String> pool = new ArrayList<>(words);
+        String selectedWord = null;
+        while (!pool.isEmpty()) {
+            int index = random.nextInt(pool.size());
+            String word = pool.get(index);
+            if (!recentWords.contains(word)) {
+                selectedWord = word;
+                break;
+            }
+            pool.remove(index);
+        }
+
+        // Every word was recent (small tier or duplicates), so allow a repeat
+        if (selectedWord == null) {
+            selectedWord = words.get(random.nextInt(words.size()));
+        }
+
+        // Remember the word and keep only the last 20
+        recentWords.add(selectedWord);
+        if (recentWords.size() > NO_REPEAT_COUNT) {
+            recentWords.remove(0);
+        }
+        return selectedWord;
+    }
 }
