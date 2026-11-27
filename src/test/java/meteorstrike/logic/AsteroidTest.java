@@ -13,7 +13,7 @@ public class AsteroidTest {
     /** Verifies that an asteroid falls speed x time pixels. */
     @Test
     void fallsDownward() {
-        Asteroid a = new Asteroid("cat", AsteroidSize.SMALL, 100, 50, PowerUp.NONE);
+        Asteroid a = new Asteroid("cat", AsteroidSize.SMALL, 100, 50);
         a.update(2.0);
         assertEquals(100.0, a.getY(), 0.0001);
     }
@@ -21,7 +21,7 @@ public class AsteroidTest {
     /** Verifies that correct letters advance progress and wrong ones do not. */
     @Test
     void typingTracksProgress() {
-        Asteroid a = new Asteroid("cat", AsteroidSize.SMALL, 0, 50, PowerUp.NONE);
+        Asteroid a = new Asteroid("cat", AsteroidSize.SMALL, 0, 50);
         assertTrue(a.typeCharacter('c'));
         assertFalse(a.typeCharacter('x'));
         assertEquals(1, a.getTypedCount());
@@ -33,7 +33,7 @@ public class AsteroidTest {
     /** Verifies that a redirected asteroid reaches its target. */
     @Test
     void redirectReachesTarget() {
-        Asteroid a = new Asteroid("dog", AsteroidSize.BIG, 0, 100, PowerUp.NONE);
+        Asteroid a = new Asteroid("dog", AsteroidSize.BIG, 0, 100);
         a.redirectTo(0, 100);
         a.update(10.0);
         assertTrue(a.hasReachedTarget());
@@ -44,6 +44,6 @@ public class AsteroidTest {
     @Test
     void emptyWordThrows() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Asteroid("", AsteroidSize.SMALL, 0, 10, false));
+                () -> new Asteroid("", AsteroidSize.SMALL, 0, 10));
     }
 }

@@ -61,7 +61,9 @@ public class Asteroid {
      * @param powerUp  true if typing the word grants a powerup
      * @throws IllegalArgumentException if word is null or empty, size is null,
      *                                  or velocity is negative
+     * The proceeding constructor is in case a power up is not passed as a parameter.
      */
+
     public Asteroid(String word, AsteroidSize size, double x, double velocity, PowerUp powerUp) {
         if (word == null || word.isEmpty()) {
             throw new IllegalArgumentException("word must not be empty");
@@ -78,6 +80,10 @@ public class Asteroid {
         this.yPos = 0;
         this.velocity = velocity;
         this.powerUp = powerUp;
+    }
+
+    public Asteroid(String word, AsteroidSize size, double x, double velocity) {
+    this(word, size, x, velocity, PowerUp.NONE);
     }
 
     /**
@@ -229,7 +235,7 @@ public class Asteroid {
     public boolean isPowerUp() {
         return powerUp != PowerUp.NONE;
     }
-    
+
     /**
      * Returns the powerup type, which also sets the asteroid's colour.
      *
