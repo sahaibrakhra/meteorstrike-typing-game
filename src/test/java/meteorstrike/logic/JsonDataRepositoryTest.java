@@ -192,4 +192,74 @@ public class JsonDataRepositoryTest {
         repo.saveSettings(settings);
         assertTrue(repo.loadSettings().verifyParent("teacher123"));
     }
+    /**
+     * Checks that renaming moves the account so only the new name works.
+     */
+    @Test
+    public void renameAccountMovesToNewName() {
+        repo.saveAccount(makeAccount("turtle"));
+        repo.renameAccount("turtle", "rabbit");
+        assertNull(repo.loadAccount("turtle"));
+        Account loaded = repo.loadAccount("rabbit");
+        assertEquals("rabbit", loaded.getCredentials().getUsername());
+        assertEquals(1250, loaded.getProgress().getHighScore(1));
+    }
+
+    /**
+     * Checks that renaming to a taken username is not allowed.
+     */
+    @Test
+    public void renameToTakenUsernameRejected() {
+        repo.saveAccount(makeAccount("turtle"));
+        repo.saveAccount(makeAccount("rabbit"));
+        assertThrows(IllegalArgumentException.class, () -> repo.renameAccount("turtle", "rabbit"));
+    }
+
+    /**
+     * Checks that renaming an account that does not exist is not allowed.
+     */
+    @Test
+    public void renameMissingAccountRejected() {
+        assertThrows(IllegalArgumentException.class, () -> repo.renameAccount("nobody", "someone"));
+    }
+
+    /**
+     * Checks that accountExists ignores upper and lower case.
+     */
+    @Test
+    public void accountExistsIgnoresCase() {
+        repo.saveAccount(makeAccount("turtle"));
+        assertTrue(repo.accountExists("Turtle"));
+        assertTrue(repo.accountExists("TURTLE"));
+    }
+
+    /**
+     * Checks that characters Windows does not allow are rejected.
+     */
+    @Test
+    public void windowsInvalidCharactersRejected() {
+        assertThrows(IllegalArgumentException.class, () -> repo.accountExists("a:b"));
+        assertThrows(IllegalArgumentException.class, () -> repo.accountExists("a*b"));
+        assertThrows(IllegalArgumentException.class, () -> repo.accountExists("a?b"));
+        assertThrows(IllegalArgumentException.class, () -> repo.accountExists("a|b"));
+    }
+
+    /**
+     * Checks that a corrupt credentials file does not crash loading.
+     */
+    @Test
+    public void corruptAccountFileReturnsNull() throws Exception {
+        repo.saveAccount(makeAccount("turtle"));
+        Files.writeString(tempDir.resolve("players/turtle/credentials.json"), "{ not valid json");
+        assertNull(repo.loadAccount("turtle"));
+    }
+
+    /**
+     * Checks that a corrupt high score file gives an empty board.
+     */
+    @Test
+    public void corruptHighScoresFileGivesEmptyBoard() throws Exception {
+        Files.writeString(tempDir.resolve("highscores.json"), "{ not valid json");
+        assertTrue(repo.loadHighScores().getTopTen("1").isEmpty());
+    }
 }

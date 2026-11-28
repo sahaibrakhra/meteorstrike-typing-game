@@ -43,6 +43,17 @@ public interface DataRepository {
     List<String> getAllUsernames();
 
     /**
+     * Renames an account. Its folder is renamed and the username saved
+     * inside it is updated, so the old username no longer works.
+     *
+     * @param oldUsername the current username
+     * @param newUsername the new username
+     * @throws IllegalArgumentException if the old account does not exist
+     *         or the new username is already taken
+     */
+    void renameAccount(String oldUsername, String newUsername);
+
+    /**
      * Loads the high score board.
      *
      * @return the saved board, or an empty board if none is saved yet

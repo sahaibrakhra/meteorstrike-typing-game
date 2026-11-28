@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 
 /**
  * The class saves and loads game data as JSON files using Gson. It follows
@@ -44,6 +45,9 @@ public class JsonDataRepository implements DataRepository {
     /** File name for the game-wide settings */
     private static final String SETTINGS_FILE = "settings.json";
 
+    /** Characters that Windows does not allow in folder names */
+    private static final String INVALID_CHARACTERS = "/\\:*?\"<>|";
+
     /** Converts objects to and from JSON */
     private final Gson gson;
 
@@ -64,10 +68,11 @@ public class JsonDataRepository implements DataRepository {
 
     /**
      * Loads an account from its three files. If progress or statistics are
-     * missing, new empty ones are used.
+     * missing or corrupt, new empty ones are used.
      *
      * @param username the account's username
-     * @return the account, or null if no account has that username
+     * @return the account, or null if no account has that username or its
+     *         credentials file is corrupt
      */
     @Override
     public Account loadAccount(String username) {
@@ -102,14 +107,22 @@ public class JsonDataRepository implements DataRepository {
     }
 
     /**
-     * Checks if an account's credentials file exists.
+     * Checks if an account exists. Upper and lower case are treated the
+     * same, because Windows folder names ignore case.
      *
      * @param username the username to check
-     * @return true if the account exists
+     * @return true if an account with this name exists
+     * @throws IllegalArgumentException if the username is empty or unsafe
      */
     @Override
     public boolean accountExists(String username) {
-        return Files.exists(playerFolder(username).resolve(CREDENTIALS_FILE));
+        playerFolder(username);
+        for (String existing : getAllUsernames()) {
+            if (existing.equalsIgnoreCase(username)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -132,9 +145,42 @@ public class JsonDataRepository implements DataRepository {
     }
 
     /**
+     * Renames an account by renaming its folder and updating the username
+     * in its credentials file, so the old username no longer works.
+     *
+     * @param oldUsername the current username
+     * @param newUsername the new username
+     * @throws IllegalArgumentException if the old account does not exist,
+     *         the new username is taken, or either username is unsafe
+     */
+    @Override
+    public void renameAccount(String oldUsername, String newUsername) {
+        Path oldFolder = playerFolder(oldUsername);
+        Path newFolder = playerFolder(newUsername);
+        if (!accountExists(oldUsername)) {
+            throw new IllegalArgumentException("No account named " + oldUsername);
+        }
+        if (!oldUsername.equalsIgnoreCase(newUsername) && accountExists(newUsername)) {
+            throw new IllegalArgumentException("Username already taken: " + newUsername);
+        }
+        try {
+            Files.move(oldFolder, newFolder);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not rename " + oldUsername, e);
+        }
+        Credentials credentials = readJson(newFolder.resolve(CREDENTIALS_FILE), Credentials.class);
+        if (credentials == null) {
+            throw new IllegalStateException("Credentials file is missing or corrupt for " + newUsername);
+        }
+        credentials.setUsername(newUsername);
+        writeJson(newFolder.resolve(CREDENTIALS_FILE), credentials);
+    }
+
+    /**
      * Loads the high score board from highscores.json.
      *
-     * @return the saved board, or an empty board if none is saved yet
+     * @return the saved board, or an empty board if none is saved yet or
+     *         the file is corrupt
      */
     @Override
     public HighScoreBoard loadHighScores() {
@@ -158,7 +204,8 @@ public class JsonDataRepository implements DataRepository {
     /**
      * Loads the game-wide settings from settings.json.
      *
-     * @return the saved settings, or new settings if none are saved yet
+     * @return the saved settings, or new settings if none are saved yet or
+     *         the file is corrupt
      */
     @Override
     public GlobalSettings loadSettings() {
@@ -187,18 +234,22 @@ public class JsonDataRepository implements DataRepository {
     }
 
     /**
-     * Gets the folder for one account. Usernames that could point outside
-     * the data folder are rejected (NFR-14).
+     * Gets the folder for one account. Usernames that Windows cannot use as
+     * a folder name, or that could point outside the data folder, are
+     * rejected (NFR-14).
      *
      * @param username the account's username
      * @return the account's folder
      * @throws IllegalArgumentException if the username is empty or unsafe
      */
     private Path playerFolder(String username) {
-        if (username == null || username.isBlank()
-                || username.contains("/") || username.contains("\\")
-                || username.contains("..")) {
+        if (username == null || username.isBlank() || username.contains("..")) {
             throw new IllegalArgumentException("Invalid username: " + username);
+        }
+        for (char c : username.toCharArray()) {
+            if (INVALID_CHARACTERS.indexOf(c) >= 0) {
+                throw new IllegalArgumentException("Invalid username: " + username);
+            }
         }
         return basePath.resolve(PLAYERS_FOLDER).resolve(username);
     }
@@ -217,12 +268,13 @@ public class JsonDataRepository implements DataRepository {
     }
 
     /**
-     * Reads a JSON file into an object.
+     * Reads a JSON file into an object. A corrupt file is treated the same
+     * as a missing one so the game does not crash (NFR-26).
      *
      * @param <T> the type of object to read
      * @param file the file to read
      * @param type the class of the object
-     * @return the object, or null if the file does not exist
+     * @return the object, or null if the file is missing or corrupt
      */
     private <T> T readJson(Path file, Class<T> type) {
         if (!Files.exists(file)) {
@@ -230,6 +282,8 @@ public class JsonDataRepository implements DataRepository {
         }
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             return gson.fromJson(reader, type);
+        } catch (JsonParseException e) {
+            return null;
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + file, e);
         }
