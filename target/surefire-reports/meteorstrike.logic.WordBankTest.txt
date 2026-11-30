@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: meteorstrike.logic.WordBankTest
+-------------------------------------------------------------------------------
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.088 s -- in meteorstrike.logic.WordBankTest
