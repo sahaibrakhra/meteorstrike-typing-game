@@ -4,6 +4,7 @@ package meteorstrike.logic;
  * The power-ups a player can use. Keys: 1 = SLOW_TIME, 2 = GRAPESHOT, 3 = MEGA_BLAST.
  *
  * @author Mayar Al Jawhary
+ * @author Ettore 
  */
 
 public enum PowerUp {

@@ -61,6 +61,7 @@ public class Asteroid {
      * @param powerUp  true if typing the word grants a powerup
      * @throws IllegalArgumentException if word is null or empty, size is null,
      *                                  or velocity is negative
+     * @throws IllegalArgumentException if powerUp is null
      * The proceeding constructor is in case a power up is not passed as a parameter.
      */
 
@@ -73,6 +74,9 @@ public class Asteroid {
         }
         if (velocity < 0) {
             throw new IllegalArgumentException("velocity must not be negative");
+        }
+        if (powerUp == null) {
+            throw new IllegalArgumentException("powerUp must not be null");
         }
         this.word = word;
         this.size = size;
