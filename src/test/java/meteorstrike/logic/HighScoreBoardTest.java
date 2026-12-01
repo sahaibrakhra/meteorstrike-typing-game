@@ -130,4 +130,21 @@ public class HighScoreBoardTest {
         board.resetToDefaults();
         assertEquals(1, board.getTopTen("1").size());
     }
+    
+    /**
+     * Checks that renaming a player changes their scores but not the
+     * default scores.
+     */
+    @Test
+    public void renamePlayerUpdatesScores() {
+        HighScoreBoard board = new HighScoreBoard();
+        board.addDefaultScore("1", new HighScoreEntry("turtle", 100));
+        board.addScore("1", new HighScoreEntry("turtle", 1500));
+        board.addScore("2", new HighScoreEntry("turtle", 800));
+        board.renamePlayer("turtle", "rabbit");
+        assertEquals("rabbit", board.getTopTen("1").get(0).getUsername());
+        assertEquals("rabbit", board.getTopTen("2").get(0).getUsername());
+        board.resetToDefaults();
+        assertEquals("turtle", board.getTopTen("1").get(0).getUsername());
+    }
 }

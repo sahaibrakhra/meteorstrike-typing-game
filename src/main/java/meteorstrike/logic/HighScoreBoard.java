@@ -77,6 +77,25 @@ public class HighScoreBoard {
         }
     }
 
+    
+    /**
+     * Changes a player's name on every level's scores, used when a player
+     * changes their username. Default scores are not changed.
+     *
+     * @param oldName the old username
+     * @param newName the new username
+     */
+    public void renamePlayer(String oldName, String newName) {
+        for (List<HighScoreEntry> levelList : levels.values()) {
+            for (int i = 0; i < levelList.size(); i++) {
+                HighScoreEntry entry = levelList.get(i);
+                if (entry.getUsername().equals(oldName)) {
+                    levelList.set(i, new HighScoreEntry(newName, entry.getScore()));
+                }
+            }
+        }
+    }
+
     /**
      * Sorts a list from highest to lowest score and removes anything
      * past the top 10.
