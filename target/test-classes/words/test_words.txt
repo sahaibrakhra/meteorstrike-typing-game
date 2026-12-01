@@ -1,5 +1,0 @@
-1,cat
-1,sun
-
-2,Planet
-3,asteroid
