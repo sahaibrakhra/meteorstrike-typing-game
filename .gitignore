@@ -13,3 +13,6 @@ target/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Player save files written by the game
+data/

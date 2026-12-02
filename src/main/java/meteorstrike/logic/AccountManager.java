@@ -102,6 +102,14 @@ public class AccountManager {
     }
 
     /**
+     * Leaves parent or teacher mode but keeps the player logged in, so a
+     * child cannot use the parent menu after the parent steps away.
+     */
+    public void logoutParent() {
+        parentLoggedIn = false;
+    }
+
+    /**
      * Logs out the current player and locks the parent-only actions.
      */
     public void logout() {

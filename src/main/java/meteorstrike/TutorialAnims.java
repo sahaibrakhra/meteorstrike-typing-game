@@ -135,9 +135,9 @@ final class TutorialAnims {
         c.node.setLayoutX(40);
         c.node.setLayoutY(110);
         Text score = txt("SCORE 0", 40, 60, 40, Ui.YELLOW);
-        Text plus = txt("+50   5 letters x 10", 40, 230, 28, Ui.CYAN);
+        Text plus = txt("+50   medium asteroid", 40, 230, 28, Ui.CYAN);
         Text minus = txt("-5   wrong key", 40, 290, 28, "#FF5566");
-        Text tip = txt("longer words = more points", 40, 350, 22, "#FFFFFF");
+        Text tip = txt("bigger asteroids = more points", 40, 350, 22, "#FFFFFF");
         Rectangle board = new Rectangle(390, 70, 270, 250);
         board.setFill(Color.web(Ui.BLACK));
         board.setStroke(Color.WHITE);
@@ -310,8 +310,8 @@ final class TutorialAnims {
         }
         Rectangle k1 = new Rectangle(40, 330, 70, 70), k2 = new Rectangle(380, 330, 70, 70);
         for (Rectangle k : new Rectangle[]{k1, k2}) { k.setFill(Color.web(Ui.BLACK)); k.setStroke(Color.WHITE); k.setStrokeWidth(4); }
-        Text t1 = txt("1", 66, 380, 44, "#FFFFFF"), t2 = txt("2", 406, 380, 44, "#FFFFFF");
-        Text l1 = txt("SLOW", 125, 375, 28, Ui.CYAN), l2 = txt("BOMB", 465, 375, 28, Ui.CYAN);
+        Text t1 = txt("1", 66, 380, 44, "#FFFFFF"), t2 = txt("3", 406, 380, 44, "#FFFFFF");
+        Text l1 = txt("SLOW", 125, 375, 28, Ui.CYAN), l2 = txt("BLAST", 465, 375, 28, Ui.CYAN);
         Text cap = txt("", 30, 290, 26, Ui.YELLOW);
         a.pane.getChildren().addAll(k1, k2, t1, t2, l1, l2, cap);
 
@@ -320,17 +320,17 @@ final class TutorialAnims {
             for (Chip c : ch) vis(true, c.node);
             for (Circle b : boom) vis(false, b);
             k1.setFill(Color.web(Ui.BLACK)); k2.setFill(Color.web(Ui.BLACK));
-            cap.setText("Power-ups help when it gets busy");
+            cap.setText("Type coloured asteroids to earn power-ups");
         }, new KeyValue(ch[0].node.layoutYProperty(), y0[0]), new KeyValue(ch[1].node.layoutYProperty(), y0[1]),
                 new KeyValue(ch[2].node.layoutYProperty(), y0[2])));
-        ks.add(new KeyFrame(Duration.seconds(2.0), e -> { k1.setFill(Color.web(Ui.RED)); cap.setText("Press 1: asteroids fall at half speed"); },
+        ks.add(new KeyFrame(Duration.seconds(2.0), e -> { k1.setFill(Color.web(Ui.RED)); cap.setText("Press 1: Slow Time for 5 seconds"); },
                 new KeyValue(ch[0].node.layoutYProperty(), y0[0] + 110), new KeyValue(ch[1].node.layoutYProperty(), y0[1] + 110),
                 new KeyValue(ch[2].node.layoutYProperty(), y0[2] + 110)));
         ks.add(new KeyFrame(Duration.seconds(4.0), e -> k1.setFill(Color.web(Ui.BLACK)),
                 new KeyValue(ch[0].node.layoutYProperty(), y0[0] + 160), new KeyValue(ch[1].node.layoutYProperty(), y0[1] + 160),
                 new KeyValue(ch[2].node.layoutYProperty(), y0[2] + 160)));
         ks.add(new KeyFrame(Duration.seconds(4.4), e -> {
-            k2.setFill(Color.web(Ui.RED)); cap.setText("Press 2: destroys every asteroid on screen");
+            k2.setFill(Color.web(Ui.RED)); cap.setText("Press 3: Mega Blast clears the screen");
             for (Chip c : ch) vis(false, c.node);
             for (Circle b : boom) vis(true, b);
         }, new KeyValue(boom[0].scaleXProperty(), 0.3), new KeyValue(boom[0].scaleYProperty(), 0.3), new KeyValue(boom[0].opacityProperty(), 1.0),

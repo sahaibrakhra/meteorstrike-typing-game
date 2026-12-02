@@ -92,6 +92,15 @@ public class PowerUpInventory {
     }
 
     /**
+     * Returns how long Slow Time has left, for the HUD timer.
+     *
+     * @return seconds left, or 0 if Slow Time is not active
+     */
+    public double getSlowTimeRemaining() {
+        return slowTimeRemaining;
+    }
+
+    /**
      * Returns whether Slow Time is currently active.
      *
      * @return true while Slow Time is running

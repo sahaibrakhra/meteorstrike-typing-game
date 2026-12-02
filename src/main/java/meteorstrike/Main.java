@@ -22,9 +22,8 @@ public class Main extends Application {
     /** The one game name. Used for the window title and every screen, so they always match. */
     static final String TITLE = "METEOR STRIKE";
 
-    /** Three difficulties and their speed multipliers (rename freely, keep the arrays in sync). */
-    static final String[] DIFFS = {"Normal", "Medium", "Hardcore"};
-    static final double[] MULT = {1.0, 1.3, 1.6};
+    /** Labels for the three difficulties, in the order of {@link meteorstrike.logic.Difficulty} (NORMAL, MEDIUM, HARDCORE). Speeds come from Level. */
+    static final String[] DIFFS = {"Easy", "Normal", "Hardcore"};
     static int difficulty = 0;
     static boolean soundOn = true;
 
@@ -45,6 +44,7 @@ public class Main extends Application {
     @Override
     public void start(Stage s) {
         stage = s;
+        GameData.init();                       // JSON save folder, accounts and the word bank
         content = new StackPane();
         overlays = new StackPane();
         overlays.setPickOnBounds(false);
@@ -89,6 +89,7 @@ public class Main extends Application {
         stage.setMinWidth(640);
         stage.setMinHeight(360);
         stage.setScene(scene);
+        stage.setOnCloseRequest(e -> GameData.save());   // closing the window keeps the player's progress
         stage.centerOnScreen();
         stage.show();
         Screens.toLogin();
@@ -131,9 +132,9 @@ public class Main extends Application {
         }
     }
 
-    // ---- DEMO AUTH: replace with your JSON-backed account code ----
-    static boolean authenticate(String u, String p) { return !u.isBlank() && p.length() >= 4; }
-    static boolean checkParent(String p) { return p.equals("parent"); }
+    // ---- accounts: backed by AccountManager and the JSON files in GameData.DATA_FOLDER ----
+    static boolean authenticate(String u, String p) { return GameData.login(u.trim(), p); }
+    static boolean checkParent(String p) { return GameData.accounts().loginParent(p); }
 
     public static void main(String[] args) { launch(args); }
 }
