@@ -1,5 +1,8 @@
 package meteorstrike.logic;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+
 /**
  * The class stores one account's login info and parental control settings
  * and is saved to data/players/USERNAME/credentials.json
@@ -22,6 +25,23 @@ public class Credentials {
 
     /** The play time limit, in minutes */
     private int playTimeLimitMinutes;
+    
+    /** How often the play time limit starts over */
+    public enum LimitPeriod {
+        /** The limit starts over every day */
+        DAILY,
+        /** The limit starts over every week */
+        WEEKLY
+    }
+
+    /** Whether the play time limit is daily or weekly */
+    private LimitPeriod playTimeLimitPeriod = LimitPeriod.DAILY;
+
+    /** Seconds played so far in the current day or week */
+    private int playTimeUsedSeconds;
+
+    /** The date the current day or week started, as yyyy-mm-dd */
+    private String playTimePeriodStart;
 
     /**
      * Creates credentials for a new account. Parental controls and the
@@ -128,5 +148,82 @@ public class Credentials {
             throw new IllegalArgumentException("Play time limit cannot be negative.");
         }
         this.playTimeLimitMinutes = minutes;
+    }
+    
+    /**
+     * Gets whether the play time limit is daily or weekly.
+     *
+     * @return the limit period (DAILY if none was saved)
+     */
+    public LimitPeriod getPlayTimeLimitPeriod() {
+        if (playTimeLimitPeriod == null) {
+            return LimitPeriod.DAILY;
+        }
+        return playTimeLimitPeriod;
+    }
+
+    /**
+     * Sets whether the play time limit is daily or weekly.
+     *
+     * @param period the limit period
+     * @throws IllegalArgumentException if period is null
+     */
+    public void setPlayTimeLimitPeriod(LimitPeriod period) {
+        if (period == null) {
+            throw new IllegalArgumentException("Limit period cannot be null.");
+        }
+        this.playTimeLimitPeriod = period;
+    }
+
+    /**
+     * Adds time played to the current day or week. If a new day or week
+     * has started, the count starts over first.
+     *
+     * @param seconds the seconds played, must be 0 or more
+     * @param today today's date
+     * @throws IllegalArgumentException if seconds is negative
+     */
+    public void addPlayTime(int seconds, LocalDate today) {
+        if (seconds < 0) {
+            throw new IllegalArgumentException("Play time cannot be negative.");
+        }
+        startNewPeriodIfNeeded(today);
+        playTimeUsedSeconds += seconds;
+    }
+
+    /**
+     * Gets the time played in the current day or week.
+     *
+     * @param today today's date
+     * @return the seconds played in the current day or week
+     */
+    public int getPlayTimeUsed(LocalDate today) {
+        startNewPeriodIfNeeded(today);
+        return playTimeUsedSeconds;
+    }
+
+    /**
+     * Starts the count over if a new day or week has begun.
+     *
+     * @param today today's date
+     */
+    private void startNewPeriodIfNeeded(LocalDate today) {
+        LocalDate start;
+        try {
+            start = playTimePeriodStart == null ? null : LocalDate.parse(playTimePeriodStart);
+        } catch (DateTimeParseException e) {
+            start = null;
+        }
+        if (start == null) {
+            playTimePeriodStart = today.toString();
+            playTimeUsedSeconds = 0;
+            return;
+        }
+        LocalDate nextStart = getPlayTimeLimitPeriod() == LimitPeriod.DAILY
+                ? start.plusDays(1) : start.plusWeeks(1);
+        if (!today.isBefore(nextStart)) {
+            playTimePeriodStart = today.toString();
+            playTimeUsedSeconds = 0;
+        }
     }
 }
