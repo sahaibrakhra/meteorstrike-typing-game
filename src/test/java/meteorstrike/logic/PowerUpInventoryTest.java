@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  */
 public class PowerUpInventoryTest {
 
+    /** The inventory under test, new for each test. */
     private PowerUpInventory inventory;
 
     /** Creates an empty inventory before each test. */

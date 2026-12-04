@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Unit tests for {@link Planet}.
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
+ * <p>Some of these tests were suggested, but not implemented, by Claude.</p>
  *
- * @author Ettore
+ * @author Ettore Woods
  */
 public class PlanetTest {
 

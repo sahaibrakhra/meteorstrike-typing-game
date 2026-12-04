@@ -17,11 +17,15 @@ import java.util.Random;
  */
 public class WordBank {
     // Store map from tier to list of words
+    /** The loaded words, grouped by tier. */
     private Map<Integer, List<String>> wordsByTier = new HashMap<>();
+    /** Picks random words. */
     private Random random = new Random();
 
     // To track recent words
+    /** How many recent words are kept so they are not picked again too soon. */
     private static final int NO_REPEAT_COUNT = 20;
+    /** The most recently picked words, oldest first. */
     private List<String> recentWords = new ArrayList<>();
 
     /**

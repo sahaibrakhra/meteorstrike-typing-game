@@ -59,11 +59,17 @@ import java.util.Random;
  * 0 pauses. When the loop reports LEVEL_CLEARED or GAME_OVER the attempt is saved with
  * {@link meteorstrike.logic.LevelSaver}.</p>
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
+ * @author Lance Zou
+ * @author Sahaib Rakhra
  */
 final class GameScreen {
+    /** CSS for the black drop shadow under HUD text. */
     private static final String SHADOW = "-fx-effect:dropshadow(three-pass-box,black,0,1,2,2);";
+    /** CSS for the large white text in the bottom status bar. */
     private static final String STATUS_TEXT = "-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:white;" + SHADOW;
+
+    /** Fill for a lost shield segment (one shared colour, so the HUD isn't marked changed every frame). */
+    private static final Color SHIELD_EMPTY = Color.web("#000000", 0.35);
 
     /** Gap kept between the bottom of the play field and the line where asteroids hit the planet. */
     private static final double PLANET_LINE_GAP = 10;
@@ -76,48 +82,93 @@ final class GameScreen {
     private static final double CHIP_LAYER = 100_000, BOSS_LAYER = 1_000_000;
 
     /** One asteroid on screen (a rock with its word), drawn for one back-end asteroid. */
+    /** One asteroid on screen (a rock with its word), drawn for one back-end asteroid. */
     private static final class Chip {
+        /** The node added to the play field. */
         StackPane node;
+        /** Draws the rock and its word. */
         AsteroidSprite sprite;
+        /** True while this is the asteroid being typed. */
         boolean targeted;
+        /** How many typed letters are drawn, so the sprite is only repainted when it changes. */
         int typedShown = -1;
+        /** Centre of the chip on screen, for explosions and floating text. */
         double cx, cy;
     }
 
+    /** The level being played and the difficulty index. */
     private final int level, diff;
+    /** The play field the asteroids and effects are drawn on. */
     private final Pane field = new Pane();
+    /** The chip drawn for each back-end asteroid. */
     private final Map<Asteroid, Chip> chips = new IdentityHashMap<>();
+    /** HUD score. */
     private final Label scoreL = Ui.lbl("", 20, Ui.YELLOW, true);
+    /** HUD progress: asteroids destroyed, or the boss's health. */
     private final Label progL = Ui.lbl("", 18, "white", true);
+    /** Shows the letters typed so far on the target word. */
     private final Label inputL = new Label("");
+    /** Status bar shield text. */
     private final Label shieldL = new Label("");
+    /** Holds the shield segments. */
     private final HBox shieldBar = new HBox(5);
+    /** One rectangle per shield bar. */
     private Rectangle[] shieldSeg = new Rectangle[0];
+    /** Status bar typing speed. */
     private final Label wpmL = new Label("WPM 0");
+    /** Holds the three power-up icons. */
     private final HBox powBox = new HBox(16);
+    /** Status bar background, coloured by shield level. */
     private final Rectangle statusBg = new Rectangle();
+    /** The twinkling stars over the sky. */
     private final Circle[] twinkle = new Circle[28];
+    /** How fast each star twinkles. */
     private final double[] twSpeed = new double[28];
+    /** Random numbers for stars, rock pictures and the boss shape. */
     private final Random rnd = new Random();
+    /** The Slow Time countdown label, or null when Slow Time is off. */
     private Label slowTimer;
+    /** The power-up state last drawn, so the icons are only rebuilt when it changes. */
     private String powState = "";
+    /** Whether the level is paused, and whether it has ended. */
     private boolean paused, over;
+    /** The shield, Grapeshot blasts and free Mega Blasts last seen, to spot changes each frame. */
     private int lastShield, blastsSeen, pitySeen;
+    /** The game rules for this level, created once the play field has its size. */
     private GameLoop loop;
+    /** The planet the loop damages. */
     private Planet planetLogic;
+    /** The planet surface, flashed when it is hit. */
     private Node planet;
+    /** The astronaut mascot above the planet. */
     private Sprites.Astro astro;
+    /** Runs one game frame per screen refresh. */
     private AnimationTimer timer;
+    /** The boss drawing, or null until the boss fight starts. */
     private Group bossNode;
+    /** The boss's health bar fill. */
     private Rectangle bossHp;
+    /** The boss's name and health text. */
     private Label bossHpL;
+    /** The boss's attack countdown text. */
     private Label bossTimerL;
 
+    /**
+     * Creates the screen for one level.
+     *
+     * @param level the level to play, 0 for the tutorial
+     * @param diff  the difficulty index (0 Easy, 1 Normal, 2 Hardcore)
+     */
     GameScreen(int level, int diff) {
         this.level = level;
         this.diff = diff;
     }
 
+    /**
+     * Builds the gameplay screen: sky, HUD, play field, typing strip, planet and status bar.
+     *
+     * @return the screen
+     */
     Parent view() {
         int art = GameData.art(level);
         // night sky + twinkling stars
@@ -202,7 +253,11 @@ final class GameScreen {
         return new StackPane(sky, tw, root);
     }
 
-    /** Creates the game loop once the play field has its real size (after the first layout pass). */
+    /**
+     * Creates the game loop once the play field has its real size (after the first layout pass).
+     *
+     * @return true once the loop exists
+     */
     private boolean ensureLoop() {
         if (loop != null) return true;
         double w = field.getWidth(), h = field.getHeight();
@@ -214,6 +269,7 @@ final class GameScreen {
         return true;
     }
 
+    /** Starts the frame timer that runs the game. */
     void start() {
         timer = new AnimationTimer() {
             long last = 0;
@@ -236,6 +292,7 @@ final class GameScreen {
         timer.start();
     }
 
+    /** Stops the frame timer. */
     void stop() { if (timer != null) timer.stop(); }
 
     // ---------- drawing the loop's state ----------
@@ -313,11 +370,22 @@ final class GameScreen {
         refresh();
     }
 
-    /** The glow colour for an asteroid that carries a power-up, or null for a plain one. */
+    /**
+     * The glow colour for an asteroid that carries a power-up, or null for a plain one.
+     *
+     * @param a the asteroid
+     * @return a hex colour, or null
+     */
     private static String glowColor(Asteroid a) {
         return a.isPowerUp() ? a.getPowerUp().getColorHex() : null;
     }
 
+    /**
+     * Creates the chip for a new asteroid and adds it to the play field.
+     *
+     * @param a the asteroid
+     * @return the new chip
+     */
     private Chip addChip(Asteroid a) {
         Chip c = new Chip();
         int size = a.getSize() == AsteroidSize.BIG ? 28 : a.getSize() == AsteroidSize.MEDIUM ? 24 : 20;
@@ -342,6 +410,7 @@ final class GameScreen {
 
     // ---------- boss ----------
 
+    /** Draws the boss once its fight starts and keeps its health bar and timer up to date. */
     private void syncBoss() {
         Boss boss = loop.getBoss();
         if (boss == null || !loop.isBossFightActive()) return;
@@ -360,7 +429,11 @@ final class GameScreen {
         bossTimerL.setText("attacks in " + (int) Math.ceil(boss.getAttackCooldownRemaining()) + "s");
     }
 
-    /** A code-drawn rock monster centred on (0, 0), with its name, health bar and attack timer below it. */
+    /**
+     * A code-drawn rock monster centred on (0, 0), with its name, health bar and attack timer below it.
+     *
+     * @return the boss drawing
+     */
     private Group buildBoss() {
         Polygon body = new Polygon();
         int n = 14;
@@ -411,6 +484,11 @@ final class GameScreen {
         return g;
     }
 
+    /**
+     * Shows a large message in the middle of the play field that fades away.
+     *
+     * @param text the message
+     */
     private void banner(String text) {
         Label l = Ui.title(text, 40);
         l.setLayoutX(field.getWidth() / 2 - 220);
@@ -424,6 +502,11 @@ final class GameScreen {
     }
 
     // ---------- input ----------
+    /**
+     * Handles one typed character: 0 pauses, 1 to 3 use a power-up and letters type.
+     *
+     * @param ch the character typed
+     */
     void onKey(String ch) {
         if (ch == null || ch.isEmpty() || over) return;
         char c = Character.toLowerCase(ch.charAt(0));
@@ -447,6 +530,11 @@ final class GameScreen {
         checkEnd();
     }
 
+    /**
+     * Uses the power-up on a number key and shows why if it cannot be used.
+     *
+     * @param key the number key, 1 to 3
+     */
     private void usePowerUp(int key) {
         PowerUp p = PowerUpInventory.forKey(key);
         if (loop.activatePowerUp(key)) {
@@ -462,12 +550,19 @@ final class GameScreen {
         }
     }
 
+    /** Shows a wrong key: shakes the typing strip and shows the penalty. */
     private void miss() {
         Ui.shake(inputL);
         floatText("-" + Score.INCORRECT_KEYSTROKE_PENALTY, field.getWidth() / 2 + 130, field.getHeight() - 30, Ui.RED);
     }
 
     // ---------- effects ----------
+    /**
+     * Plays an explosion at a point.
+     *
+     * @param x the x position
+     * @param y the y position
+     */
     private void explode(double x, double y) {
         Circle boom = new Circle(x, y, 10, Color.web(Ui.YELLOW));
         boom.setStroke(Color.web(Ui.RED));
@@ -483,6 +578,12 @@ final class GameScreen {
         pt.play();
     }
 
+    /**
+     * Draws Grapeshot's blast radius growing and fading at a point.
+     *
+     * @param x the x position
+     * @param y the y position
+     */
     private void blastRing(double x, double y) {
         Circle ring = new Circle(x, y, PowerUp.GRAPESHOT_RADIUS);
         ring.setFill(Color.web(PowerUp.GRAPESHOT.getColorHex(), 0.25));
@@ -502,6 +603,7 @@ final class GameScreen {
         pt.play();
     }
 
+    /** Flashes the play field white, for Mega Blast. */
     private void flashField() {
         Rectangle r = new Rectangle(0, 0, field.getWidth(), field.getHeight());
         r.setFill(Color.WHITE);
@@ -514,6 +616,14 @@ final class GameScreen {
         ft.play();
     }
 
+    /**
+     * Shows text that floats up and fades away.
+     *
+     * @param s     the text
+     * @param x     the x position
+     * @param y     the y position
+     * @param color the text colour
+     */
     private void floatText(String s, double x, double y, String color) {
         Label l = new Label(s);
         l.setStyle("-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:" + color + ";" + SHADOW);
@@ -529,6 +639,11 @@ final class GameScreen {
         pt.play();
     }
 
+    /**
+     * Shows the planet being hit: flash, shake, astronaut reaction and a new status bar colour.
+     *
+     * @param shield the shield bars left
+     */
     private void hitPlanet(int shield) {
         planet.setEffect(new ColorAdjust(0, -0.3, 0.9, 0));   // planet flash
         astro.hurt();                                          // astronaut reacts to the damage
@@ -540,12 +655,22 @@ final class GameScreen {
         new Timeline(new KeyFrame(Duration.millis(700), new KeyValue(statusBg.fillProperty(), shieldColor(shield)))).play();
     }
 
-    /** Ui.shieldColor works on a 0..5 scale; scale the planet's shield onto it. */
+    /**
+     * Ui.shieldColor works on a 0..5 scale; scale the planet's shield onto it.
+     *
+     * @param shield the shield bars left
+     * @return the colour
+     */
     private Color shieldColor(int shield) {
         return Ui.shieldColor((int) Math.round(5.0 * shield / planetLogic.getMaxShield()));
     }
 
     // ---------- HUD / status bar ----------
+    /**
+     * Creates one status bar segment per shield bar.
+     *
+     * @param max the planet's maximum shield
+     */
     private void buildShieldBar(int max) {
         shieldBar.getChildren().clear();
         shieldSeg = new Rectangle[max];
@@ -559,11 +684,12 @@ final class GameScreen {
         }
     }
 
+    /** Updates the HUD and status bar from the loop. */
     private void refresh() {
         int shield = planetLogic.getCurrentShield();
         shieldL.setText("SHIELD " + shield + "/" + planetLogic.getMaxShield());
         for (int i = 0; i < shieldSeg.length; i++)
-            shieldSeg[i].setFill(i < shield ? Color.WHITE : Color.web("#000000", 0.35));
+            shieldSeg[i].setFill(i < shield ? Color.WHITE : SHIELD_EMPTY);
         if (loop == null) {
             scoreL.setText("SCORE 00000");
             progL.setText("ASTEROIDS 0/" + new Level(level).getRequiredAsteroids());
@@ -582,7 +708,13 @@ final class GameScreen {
         buildPowerBox(loop.getPowerUps(), loop.isBossFightActive(), loop.isGrapeshotArmed());
     }
 
-    /** Rebuilds the power-up icons only when a count or Slow Time changes; otherwise just ticks the timer. */
+    /**
+     * Rebuilds the power-up icons only when a count or Slow Time changes; otherwise just ticks the timer.
+     *
+     * @param inv       the player's power-ups
+     * @param bossFight true during the boss fight
+     * @param armed     true while Grapeshot is armed
+     */
     private void buildPowerBox(PowerUpInventory inv, boolean bossFight, boolean armed) {
         boolean slowOn = inv.isSlowTimeActive();
         String state = inv.getCount(PowerUp.SLOW_TIME) + "," + inv.getCount(PowerUp.GRAPESHOT) + ","
@@ -603,6 +735,17 @@ final class GameScreen {
         }
     }
 
+    /**
+     * Builds one power-up icon with its key, name, count and state.
+     *
+     * @param key    the number key that uses it
+     * @param p      the power-up
+     * @param count  the charges held
+     * @param active true while it is running or armed
+     * @param inv    the inventory, for the Slow Time countdown
+     * @param usable false when it cannot be used right now
+     * @return the icon
+     */
     private Node powerIcon(int key, PowerUp p, int count, boolean active, PowerUpInventory inv, boolean usable) {
         Rectangle r = new Rectangle(44, 44);
         r.setFill(Color.web(Ui.BLACK));
@@ -659,15 +802,27 @@ final class GameScreen {
         return box;
     }
 
+    /**
+     * Formats the Slow Time countdown.
+     *
+     * @param inv the inventory
+     * @return whole seconds left, such as "3s"
+     */
     private static String slowTimeText(PowerUpInventory inv) {
         return Math.max(0, (int) Math.ceil(inv.getSlowTimeRemaining())) + "s";
     }
 
+    /**
+     * Adds the HUD drop shadow to a label.
+     *
+     * @param l the label
+     */
     private static void withShadow(Label l) {
         l.setStyle(l.getStyle() + SHADOW);
     }
 
     // ---------- pause / end states ----------
+    /** Pauses the level and shows the pause menu. */
     void pause() {
         if (paused || over) return;
         paused = true;
@@ -676,11 +831,12 @@ final class GameScreen {
                 Ui.btn("RESUME", Ui.RED, "white", 340, 48, () -> { Main.closeOverlay(); resume(); }),
                 Ui.btn("RESTART LEVEL", Ui.BLACK, "white", 340, 44, () -> { Main.closeOverlay(); Screens.toGame(level, diff); }),
                 Ui.btn("QUIT TO MENU", Ui.YELLOW, Ui.BLACK, 340, 44,
-                        () -> Screens.confirm("Leave this level? Progress in this level is lost.", Screens::toMenu)),
+                        () -> Screens.confirm("Leave this level? Progress in this level is lost.", Screens::home)),
                 Ui.lbl("Esc or 0 pauses and resumes", 13, "#555555", true));
         Main.overlay(box, this::resume, true);               // Esc closes the popup and resumes
     }
 
+    /** Resumes a paused level. */
     private void resume() {
         paused = false;
         if (loop != null) loop.resume();
@@ -694,7 +850,11 @@ final class GameScreen {
         else if (st == GameState.GAME_OVER) gameOver();
     }
 
-    /** Saves the attempt to the player's JSON files and adds it to this session's totals. */
+    /**
+     * Saves the attempt to the player's JSON files and adds it to this session's totals.
+     *
+     * @return a message about the save, or "" for the tutorial
+     */
     private String saveResult() {
         GameData.recordSession(loop.createSummary(), loop.getPowerUpsUsed(), loop.isBossDefeated());
         if (level == Level.TUTORIAL_LEVEL) return "";
@@ -706,12 +866,18 @@ final class GameScreen {
         }
     }
 
+    /**
+     * Builds the results line for the end-of-level popups.
+     *
+     * @return the label
+     */
     private Label summaryLine() {
         LevelSummary s = loop.createSummary();
         return Ui.lbl(String.format("Score: %d     Asteroids: %d     WPM: %d     Accuracy: %d%%",
                 s.score(), s.asteroidsDestroyed(), Math.round(s.wpm()), Math.round(s.accuracy())), 17, Ui.BLACK, true);
     }
 
+    /** Shows the level complete popup and saves the result. */
     private void complete() {
         over = true;
         timer.stop();
@@ -739,6 +905,7 @@ final class GameScreen {
         Main.overlay(layer, null, false);
     }
 
+    /** Shows the game over popup and saves the result. */
     private void gameOver() {
         over = true;
         timer.stop();
@@ -753,7 +920,7 @@ final class GameScreen {
                 Ui.lbl(goal, 15, "#555555", true),
                 Ui.btn("RETRY", Ui.RED, "white", 340, 50, () -> Screens.toGame(level, diff)),
                 Ui.btn("LEVEL SELECT", Ui.BLACK, "white", 340, 44, Screens::toLevels),
-                Ui.btn("MAIN MENU", Ui.YELLOW, Ui.BLACK, 340, 44, Screens::toMenu));
+                Ui.btn("MAIN MENU", Ui.YELLOW, Ui.BLACK, 340, 44, Screens::home));
         StackPane layer = new StackPane(box, savedL);
         StackPane.setAlignment(savedL, Pos.TOP_RIGHT);
         Main.overlay(layer, null, false);

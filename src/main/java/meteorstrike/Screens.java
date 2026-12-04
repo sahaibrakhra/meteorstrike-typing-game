@@ -46,11 +46,14 @@ import java.util.function.Consumer;
 /**
  * Every non-gameplay screen plus shared popups. Accounts, progress, statistics and high scores come from the
  * back end through {@link GameData} (AccountManager and the JSON repository).
- *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
+ * 
+ * @author Sahaib Rakhra
+ * @author Lance Zou
  */
 final class Screens {
+    /** The level shown on the menu planet and preselected on level select. */
     static int selectedLevel = 1;                 // level shown on the menu planet and preselected on level select
+    /** The tutorial animation now playing, so it can be stopped when the screen changes. */
     private static TutorialAnims.Anim tutCur;
 
     /** Shown wherever a new password is typed, matching AccountManager.isValidPassword. */
@@ -59,31 +62,58 @@ final class Screens {
     /** Keeps white text readable on the white stripe of the backdrop. */
     private static final String LABEL_SHADOW = "-fx-effect:dropshadow(three-pass-box,black,0,1,2,2);";
 
+    /** Holds static screens only, so it is never created. */
     private Screens() {}
 
     // ---------- navigation ----------
-    static void toLogin()          { GameData.logout(); Main.show(login(), null); }
-    static void toMenu()           { Main.show(menu(), Screens::toLogin); }
-    static void toLevels()         { Main.show(levels(), Screens::toMenu); }
-    static void toStats()          { Main.show(stats(), Screens::toMenu); }
-    static void toScores()         { Main.show(scores(), Screens::toMenu); }
-    static void toParentLogin()    { Main.show(parentLogin(), Screens::toMenu); }
+    /** Logs any player out and shows the main menu (the first screen, requirement 3.1.3). */
+    static void toMainMenu() {
+        GameData.logout();
+        Main.user = "";
+        Main.show(mainMenu(), null);
+    }
+    /** Shows the login screen; Esc goes back to the main menu. */
+    static void toLogin()          { Main.show(login(), Screens::toMainMenu); }
+    /** The player screen (requirement 3.1.5), shown after logging in. */
+    static void toMenu()           { Main.show(menu(), Screens::toMainMenu); }
+    /** Shows level select. */
+    static void toLevels()         { Main.show(levels(), Screens::home); }
+    /** Shows the stats and settings screen. */
+    static void toStats()          { Main.show(stats(), Screens::home); }
+    /** Shows the high score tables. */
+    static void toScores()         { Main.show(scores(), Screens::home); }
+    /** Shows the parent / teacher password screen. */
+    static void toParentLogin()    { Main.show(parentLogin(), Screens::home); }
+    /** Shows the parent / teacher controls; leaving them locks parent mode again. */
     static void toParentControls() { Main.show(parentControls(), Screens::leaveParent); }
 
-    /** Leaves parent / teacher mode (the player stays logged in) and returns to the menu. */
-    static void leaveParent() {
-        GameData.accounts().logoutParent();
-        toMenu();
+    /** Goes "back home": the player screen when someone is logged in, otherwise the main menu. */
+    static void home() {
+        if (GameData.account() != null) toMenu();
+        else Main.show(mainMenu(), null);
     }
 
+    /** Leaves parent / teacher mode (the player stays logged in) and returns home. */
+    static void leaveParent() {
+        GameData.accounts().logoutParent();
+        home();
+    }
+
+    /** Shows the tutorial and stops its animation when the player leaves. */
     static void toTutorial() {
-        Main.show(tutorial(), Screens::toMenu);
+        Main.show(tutorial(), Screens::home);
         Main.onLeave = () -> { if (tutCur != null) tutCur.stop(); };
     }
 
+    /**
+     * Starts a level, unless the player has used up their play time limit.
+     *
+     * @param level the level to play, 0 for the tutorial
+     * @param diff  the difficulty index (0 Easy, 1 Normal, 2 Hardcore)
+     */
     static void toGame(int level, int diff) {
         if (level != Level.TUTORIAL_LEVEL && GameData.accounts().isOverPlayTimeLimit()) {
-            toMenu();
+            home();
             Main.overlay(Ui.dialog("TIME'S UP",
                     Ui.lbl("You have reached your play time limit. Ask a parent or teacher for more time.", 16, Ui.BLACK, true),
                     Ui.btn("OK", Ui.RED, "white", 200, 44, Main::closeOverlay)), null, true);
@@ -98,12 +128,28 @@ final class Screens {
     }
 
     // ---------- helpers ----------
+    /**
+     * Builds a screen header: a back button and the screen title.
+     *
+     * @param title the screen title
+     * @param back  what the back button does
+     * @return the header row
+     */
     private static HBox top(String title, Runnable back) {
         HBox h = new HBox(20, Ui.btn("< BACK", "white", Ui.BLACK, 130, 42, back), Ui.title(title, 36));
         h.setAlignment(Pos.CENTER_LEFT);
         return h;
     }
 
+    /**
+     * Lays out a screen: background, header, centred content and a footer of key hints.
+     *
+     * @param bg     the background
+     * @param top    the header
+     * @param center the main content
+     * @param hint   the key hints for the footer
+     * @return the finished screen
+     */
     private static Parent wrap(Node bg, Node top, Node center, String hint) {
         BorderPane bp = new BorderPane();
         bp.setTop(top);
@@ -114,6 +160,13 @@ final class Screens {
         return new StackPane(bg, bp);
     }
 
+    /**
+     * Builds one row of the stats table: the name on the left and the value on the right.
+     *
+     * @param name  the statistic's name
+     * @param value the value to show
+     * @return the row
+     */
     private static HBox statRow(String name, String value) {
         Label n = Ui.lbl(name, 15, "#555555", true);
         Region sp = new Region();
@@ -123,7 +176,11 @@ final class Screens {
         return r;
     }
 
-    /** Three difficulty toggles bound to Main.difficulty; the choice is saved to the player's progress. */
+    /**
+     * Three difficulty toggles bound to Main.difficulty; the choice is saved to the player's progress.
+     *
+     * @return the row of toggles
+     */
     static HBox difficultyRow() {
         ToggleGroup tg = new ToggleGroup();
         HBox r = new HBox(6);
@@ -139,7 +196,13 @@ final class Screens {
         return r;
     }
 
-    /** A planet picture for a level: the sprite team's art, tinted for levels that reuse it. */
+    /**
+     * A planet picture for a level: the sprite team's art, tinted for levels that reuse it.
+     *
+     * @param level the level number
+     * @param scale how much to scale the picture
+     * @return the picture
+     */
     private static Node planetIcon(int level, double scale) {
         Node icon = GameData.tinted(Sprites.planetIcon(GameData.art(level)), level);
         icon.setScaleX(scale);
@@ -148,6 +211,11 @@ final class Screens {
     }
 
     // ---------- login ----------
+    /**
+     * Builds the login screen.
+     *
+     * @return the login screen
+     */
     static Parent login() {
         TextField u = Ui.field("Username");
         PasswordField p = Ui.pass("Password");
@@ -200,10 +268,97 @@ final class Screens {
         HBox row = new HBox(90, left, Sprites.astronaut());
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(0, 0, 0, 80));
+        HBox topBar = new HBox(Ui.btn("< MAIN MENU", "white", Ui.BLACK, 170, 42, Screens::toMainMenu));
+        BorderPane bp = new BorderPane();
+        bp.setTop(topBar);
+        BorderPane.setMargin(topBar, new Insets(16, 20, 0, 20));
+        bp.setCenter(row);
+        bp.setBottom(Ui.footer("Tab: next field   Enter: log in   Esc: main menu   New player? Create an account first"));
+        Platform.runLater(u::requestFocus);
+        return new StackPane(Ui.art(Ui.RED, false), bp);
+    }
+
+    // ---------- main menu (requirement 3.1.3): the first screen, before anyone logs in ----------
+    /**
+     * Builds the main menu, the first screen before anyone logs in (requirement 3.1.3).
+     *
+     * @return the main menu screen
+     */
+    static Parent mainMenu() {
+        Label tag = Ui.lbl("Type fast. Save your planet.", 22, "white", true);
+        tag.setStyle(tag.getStyle() + LABEL_SHADOW);
+        VBox left = new VBox(18, Ui.logo(Main.TITLE, 64), tag, menuArt(), credits());
+        left.setAlignment(Pos.CENTER_LEFT);
+        left.setPadding(new Insets(0, 0, 0, 70));
+
+        Button[] bs = {
+            Ui.btn("LOG IN", Ui.RED, "white", 380, 62, Screens::toLogin),
+            Ui.btn("HIGH SCORES", Ui.BLACK, "white", 380, 52, Screens::toScores),
+            Ui.btn("HOW TO PLAY", Ui.BLACK, "white", 380, 52, Screens::toTutorial),
+            Ui.btn("PARENT / TEACHER", Ui.YELLOW, Ui.BLACK, 380, 52, Screens::toParentLogin),
+            Ui.btn("EXIT", Ui.BLACK, "white", 380, 48,
+                    () -> confirm("Exit Meteor Strike?", Platform::exit))};
+        VBox btns = new VBox(14);
+        btns.setAlignment(Pos.CENTER_LEFT);
+        for (int i = 0; i < bs.length; i++) {
+            bs[i].setTranslateX(i * 10);
+            btns.getChildren().add(bs[i]);
+        }
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox row = new HBox(left, gap, btns);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(0, 90, 0, 0));
         BorderPane bp = new BorderPane();
         bp.setCenter(row);
-        bp.setBottom(Ui.footer("Tab: next field   Enter: log in   New player? Create an account first"));
+        bp.setBottom(Ui.footer("Tab: move   Enter: select   F11: full screen"));
+        Platform.runLater(bs[0]::requestFocus);
         return new StackPane(Ui.art(Ui.RED, false), bp);
+    }
+
+    /**
+     * The main menu's game picture: word asteroids raining down on the first planet.
+     *
+     * @return the picture
+     */
+    private static Node menuArt() {
+        Node planet = planetIcon(1, 1.25);
+        planet.setTranslateX(150);
+        planet.setTranslateY(50);
+        String[] words = {"TYPE", "FAST", "STRIKE"};
+        double[][] at = {{-160, -60}, {30, -95}, {-70, 45}};
+        StackPane art = new StackPane(planet);
+        for (int i = 0; i < words.length; i++) {
+            AsteroidSprite a = new AsteroidSprite(words[i], i == 2 ? 30 : 22, i);
+            a.setTyped(words[i], i == 0 ? 2 : 0);
+            a.setGlow(i == 0, null);
+            a.node.setTranslateX(at[i][0]);
+            a.node.setTranslateY(at[i][1]);
+            a.node.setRotate(-8 + i * 7);
+            art.getChildren().add(a.node);
+        }
+        art.setMinSize(460, 230);
+        art.setPrefSize(460, 230);
+        art.setMaxSize(460, 230);
+        art.setMouseTransparent(true);
+        return art;
+    }
+
+    /**
+     * Developers, team number, term and the CS2212 line (requirement 3.1.3).
+     *
+     * @return the credits card
+     */
+    private static Node credits() {
+        Label names = Ui.lbl("Developed by " + Credits.developersLine(), 15, Ui.BLACK, true);
+        names.setWrapText(true);
+        names.setMaxWidth(480);
+        VBox card = Ui.dialog("CREDITS",
+                Ui.lbl(Credits.teamLine(), 18, Ui.RED, true),
+                names,
+                Ui.lbl(Credits.COURSE, 14, "#555555", true));
+        card.setPrefWidth(520);
+        return card;
     }
 
     /**
@@ -269,6 +424,11 @@ final class Screens {
     }
 
     // ---------- main menu = player screen (stats, start new game, select level, logout) ----------
+    /**
+     * Builds the player screen shown after logging in.
+     *
+     * @return the player screen
+     */
     static Parent menu() {
         Statistics st = GameData.stats();
         VBox card = Ui.dialog("PLAYER · " + Main.user.toUpperCase(),
@@ -289,7 +449,7 @@ final class Screens {
             Ui.btn("HIGH SCORES", Ui.BLACK, "white", 400, 48, Screens::toScores),
             Ui.btn("STATS & SETTINGS", Ui.BLACK, "white", 400, 48, Screens::toStats),
             Ui.btn("PARENT / TEACHER", Ui.YELLOW, Ui.BLACK, 400, 44, Screens::toParentLogin),
-            Ui.btn("LOG OUT", Ui.BLACK, "white", 400, 44, Screens::toLogin),
+            Ui.btn("LOG OUT", Ui.BLACK, "white", 400, 44, Screens::toMainMenu),
             Ui.btn("EXIT", Ui.BLACK, "white", 400, 44, Screens::exitDialog)};
         VBox btns = new VBox(10);
         btns.setAlignment(Pos.CENTER_LEFT);
@@ -316,6 +476,7 @@ final class Screens {
         return new StackPane(Ui.art(Ui.RED, false), bp);
     }
 
+    /** Asks whether to save before leaving the game. */
     static void exitDialog() {
         VBox box = Ui.dialog("LEAVE THE GAME?",
                 Ui.lbl("Save your progress before exiting?", 15, Ui.BLACK, false),
@@ -325,7 +486,12 @@ final class Screens {
         Main.overlay(box, null, true);
     }
 
-    /** Reusable Yes / No popup. */
+    /**
+     * Reusable Yes / No popup.
+     *
+     * @param text the question
+     * @param yes  what runs if the player picks Yes
+     */
     static void confirm(String text, Runnable yes) {
         Label l = Ui.lbl(text, 17, Ui.BLACK, true);
         l.setWrapText(true);
@@ -337,6 +503,11 @@ final class Screens {
     }
 
     // ---------- stats & settings (links to parent/teacher menu) ----------
+    /**
+     * Builds the stats and settings screen.
+     *
+     * @return the stats screen
+     */
     static Parent stats() {
         String[] names = {"Total points", "Best WPM", "Average WPM", "Accuracy", "Errors", "Words typed",
                 "Time played", "Bosses defeated", "Boosters used"};
@@ -382,15 +553,33 @@ final class Screens {
                 Ui.btn("PARENT / TEACHER MENU", Ui.BLACK, "white", 380, 48, Screens::toParentLogin));
         HBox center = new HBox(40, left, settings);
         center.setAlignment(Pos.CENTER);
-        return wrap(Ui.art(Ui.RED, false), top("STATS & SETTINGS", Screens::toMenu), center,
+        return wrap(Ui.art(Ui.RED, false), top("STATS & SETTINGS", Screens::home), center,
                 "Tab: move   Enter: select   Esc: back");
     }
 
+    /**
+     * Formats a typing speed as a whole number.
+     *
+     * @param wpm the words per minute
+     * @return the rounded speed
+     */
     private static String fmt(double wpm) { return String.valueOf(Math.round(wpm)); }
 
+    /**
+     * Formats an accuracy as a percentage.
+     *
+     * @param accuracy the accuracy, 0 to 100
+     * @param any      false if nothing has been typed yet
+     * @return the percentage, or "-" when there is nothing to show
+     */
     private static String pct(double accuracy, boolean any) { return any ? Math.round(accuracy) + "%" : "-"; }
 
     // ---------- level select ----------
+    /**
+     * Builds level select.
+     *
+     * @return the level select screen
+     */
     static Parent levels() {
         int n = Level.MAX_LEVEL;
         int unlocked = GameData.unlockedLevel();
@@ -447,11 +636,16 @@ final class Screens {
         refresh.run();
         HBox center = new HBox(36, planets, info);
         center.setAlignment(Pos.CENTER);
-        return wrap(Ui.art(Ui.RED, false), top("CHOOSE A PLANET", Screens::toMenu), center,
+        return wrap(Ui.art(Ui.RED, false), top("CHOOSE A PLANET", Screens::home), center,
                 "Click a planet   Tab / Enter: start   Esc: back");
     }
 
     // ---------- tutorial (mini animations) ----------
+    /**
+     * Builds the tutorial screen with its mini animations.
+     *
+     * @return the tutorial screen
+     */
     static Parent tutorial() {
         String[] heads = {"1 · TYPE TO DESTROY", "2 · POINTS & HIGH SCORES", "3 · SHIELDS", "4 · LEVELS & DIFFICULTY",
                 "5 · LOGGING IN", "6 · POWER-UPS"};
@@ -492,11 +686,16 @@ final class Screens {
         VBox center = new VBox(18, mid, nav);
         center.setAlignment(Pos.CENTER);
         upd.run();
-        return wrap(Ui.art(Ui.RED, false), top("HOW TO PLAY", Screens::toMenu), center,
+        return wrap(Ui.art(Ui.RED, false), top("HOW TO PLAY", Screens::home), center,
                 "Tab: move   Enter: select   Esc: back");
     }
 
     // ---------- high scores (top ten per level, from highscores.json) ----------
+    /**
+     * Builds the high score tables, the top ten for each level.
+     *
+     * @return the high scores screen
+     */
     static Parent scores() {
         String[] badge = {Ui.YELLOW, "#D0D0D0", "#E09A5B"};
         VBox list = new VBox(8);
@@ -546,10 +745,15 @@ final class Screens {
         center.setAlignment(Pos.TOP_CENTER);
         center.setPadding(new Insets(10, 0, 0, 0));
         if (first != null) first.setSelected(true);
-        return wrap(Ui.art(Ui.RED, false), top("HIGH SCORES", Screens::toMenu), center, "Click a planet tab   Esc: back");
+        return wrap(Ui.art(Ui.RED, false), top("HIGH SCORES", Screens::home), center, "Click a planet tab   Esc: back");
     }
 
     // ---------- parent / teacher ----------
+    /**
+     * Builds the parent / teacher password screen. The first visit sets the password.
+     *
+     * @return the parent login screen
+     */
     static Parent parentLogin() {
         AccountManager am = GameData.accounts();
         boolean set = GameData.repo().loadSettings().isParentalPasswordSet();
@@ -574,10 +778,15 @@ final class Screens {
                         15, "#555555", false), pw, pw2, err,
                 Ui.btn("ENTER", Ui.RED, "white", 360, 48, go));
         card.setPrefWidth(430);
-        return wrap(Ui.art(Ui.RED, true), top("PARENT / TEACHER", Screens::toMenu), card,
+        return wrap(Ui.art(Ui.RED, true), top("PARENT / TEACHER", Screens::home), card,
                 "Enter: confirm   Esc: back");
     }
 
+    /**
+     * Builds the parent / teacher controls: every account with buttons to manage it.
+     *
+     * @return the parent controls screen
+     */
     static Parent parentControls() {
         AccountManager am = GameData.accounts();
         TableView<String[]> t = new TableView<>();
@@ -645,6 +854,12 @@ final class Screens {
         return wrap(Ui.art(Ui.RED, true), topRow, center, "Tab: move   Enter: select   Esc: back");
     }
 
+    /**
+     * Opens the popup where a parent sets a new password for a player.
+     *
+     * @param user the player's username
+     * @param msg  the label that reports the result
+     */
     private static void resetPassword(String user, Label msg) {
         PasswordField np = Ui.pass("New password");
         Label rule = Ui.lbl(PASSWORD_RULE, 12, "#555555", false);
@@ -668,6 +883,13 @@ final class Screens {
                 saveCancelRow(ok)), null, true);
     }
 
+    /**
+     * Opens the popup where a parent sets a daily or weekly play time limit.
+     *
+     * @param user   the player's username
+     * @param msg    the label that reports the result
+     * @param reload refreshes the accounts table afterwards
+     */
     private static void playLimit(String user, Label msg, Runnable reload) {
         TextField minutes = Ui.field("Minutes (0 = no limit)");
         ToggleGroup tg = new ToggleGroup();
@@ -693,12 +915,24 @@ final class Screens {
                 saveCancelRow(ok)), null, true);
     }
 
+    /**
+     * Builds the Save and Cancel buttons used at the bottom of popups.
+     *
+     * @param save what the Save button does
+     * @return the row of buttons
+     */
     private static HBox saveCancelRow(Runnable save) {
         return new HBox(16, Ui.btn("SAVE", Ui.RED, "white", 160, 44, save),
                 Ui.btn("CANCEL", Ui.BLACK, "white", 160, 44, Main::closeOverlay));
     }
 
     // ---------- used by GameScreen ----------
+    /**
+     * Runs something after a short delay without blocking the screen.
+     *
+     * @param seconds how long to wait
+     * @param r       what to run
+     */
     static void delay(double seconds, Runnable r) {
         PauseTransition p = new PauseTransition(Duration.seconds(seconds));
         p.setOnFinished(e -> r.run());

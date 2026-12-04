@@ -10,9 +10,12 @@ import java.util.Map;
  * @author Mayar Al Jawhary
  */
 public class PowerUpInventory {
+    /** The most charges of one power-up the player can hold. */
     public static final int MAX_CHARGES = 3;
 
+    /** Charges held for each power-up; a missing entry means none. */
     private final Map<PowerUp, Integer> charges = new EnumMap<>(PowerUp.class);
+    /** Seconds of Slow Time left, or 0 when it is not active. */
     private double slowTimeRemaining;
 
     /**

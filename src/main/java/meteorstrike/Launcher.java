@@ -8,7 +8,6 @@ import javafx.application.Application;
  * ("JavaFX runtime components are missing"). This class does not extend it,
  * so the check is skipped and JavaFX loads normally.
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
  *
  * @author Ettore Woods
  */

@@ -17,18 +17,38 @@ import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Looping mini animations for the tutorial (these replace screenshots). */
+/** Looping mini animations for the tutorial (these replace screenshots). 
+ * 
+ * @author Lance Zou
+ * @author Sahaib Rakhra
+*/
 final class TutorialAnims {
+    /** Size of each animation in pixels. */
     static final double W = 700, H = 420;
+    /** How many animations there are. */
     static final int COUNT = 6;
 
+    /** Holds static animations only, so it is never created. */
+    private TutorialAnims() {}
+
+    /** One looping animation: its picture and the timeline that drives it. */
     static final class Anim {
+        /** Where the animation is drawn. */
         final Pane pane = new Pane();
+        /** Drives the animation, or null before it is built. */
         Timeline tl;
+        /** Starts or resumes the animation. */
         void play() { if (tl != null) tl.play(); }
+        /** Stops the animation. */
         void stop() { if (tl != null) tl.stop(); }
     }
 
+    /**
+     * Builds one of the tutorial animations.
+     *
+     * @param i which one, 0 to COUNT - 1
+     * @return the animation
+     */
     static Anim create(int i) {
         switch (i) {
             case 0: return typing();
@@ -43,17 +63,35 @@ final class TutorialAnims {
     // ---------- helpers ----------
     /** A falling word in the tutorial, drawn the same way as in the game. */
     private static final class Chip {
+        /** The chip's node on the animation. */
         final StackPane node;
+        /** Draws the rock and its word. */
         final AsteroidSprite sprite;
+        /** The word on the rock. */
         final String word;
+        /**
+         * Creates a rock for a word.
+         *
+         * @param w the word
+         */
         Chip(String w) {
             word = w;
             sprite = new AsteroidSprite(w, 28, w.length());
             node = sprite.node;
         }
+        /**
+         * Shows how many letters have been typed.
+         *
+         * @param n the letters typed
+         */
         void set(int n) { sprite.setTyped(word, n); }
     }
 
+    /**
+     * Creates an empty animation with a night sky background.
+     *
+     * @return the animation
+     */
     private static Anim base() {
         Anim a = new Anim();
         a.pane.setMinSize(W, H);
@@ -64,6 +102,13 @@ final class TutorialAnims {
         return a;
     }
 
+    /**
+     * Adds the white frame and builds the looping timeline.
+     *
+     * @param a  the animation
+     * @param ks the timeline's key frames
+     * @return the animation
+     */
     private static Anim finish(Anim a, List<KeyFrame> ks) {
         Rectangle frame = new Rectangle(W, H);
         frame.setFill(Color.TRANSPARENT);
@@ -76,6 +121,16 @@ final class TutorialAnims {
         return a;
     }
 
+    /**
+     * Creates bold text at a position.
+     *
+     * @param s     the text
+     * @param x     the x position
+     * @param y     the baseline y position
+     * @param size  the font size
+     * @param color the colour
+     * @return the text
+     */
     private static Text txt(String s, double x, double y, int size, String color) {
         Text t = new Text(s);
         t.setFont(Font.font("Arial", FontWeight.BOLD, size));
@@ -85,10 +140,29 @@ final class TutorialAnims {
         return t;
     }
 
+    /**
+     * Creates a key frame that runs something at a time.
+     *
+     * @param sec the time in seconds
+     * @param r   what to run
+     * @return the key frame
+     */
     private static KeyFrame at(double sec, Runnable r) { return new KeyFrame(Duration.seconds(sec), e -> r.run()); }
 
+    /**
+     * Shows or hides nodes.
+     *
+     * @param v  true to show
+     * @param ns the nodes
+     */
     private static void vis(boolean v, Node... ns) { for (Node n : ns) n.setVisible(v); }
 
+    /**
+     * Creates the curve of a planet along the bottom of the animation.
+     *
+     * @param c the planet colour
+     * @return the planet
+     */
     private static Circle planetArc(Color c) {
         Circle p = new Circle(W / 2, H + 270, 330, c);
         p.setStroke(Color.WHITE);
@@ -97,6 +171,11 @@ final class TutorialAnims {
     }
 
     // ---------- 1. type to destroy ----------
+    /**
+     * Animation 1: typing a word destroys its asteroid.
+     *
+     * @return the animation
+     */
     private static Anim typing() {
         Anim a = base();
         Chip c = new Chip("meteor");
@@ -122,6 +201,11 @@ final class TutorialAnims {
     }
 
     // ---------- 2. points earned / lost, high scores ----------
+    /**
+     * Animation 2: points earned and lost, and high scores.
+     *
+     * @return the animation
+     */
     private static Anim points() {
         Anim a = base();
         Chip c = new Chip("comet");
@@ -154,6 +238,11 @@ final class TutorialAnims {
     }
 
     // ---------- 3. shields: status bar green -> yellow -> red ----------
+    /**
+     * Animation 3: the shield and its green, yellow and red status bar.
+     *
+     * @return the animation
+     */
     private static Anim shields() {
         Anim a = base();
         Circle planet = planetArc(Color.web(Ui.RED));
@@ -183,6 +272,11 @@ final class TutorialAnims {
     }
 
     // ---------- 4. levels and difficulty ----------
+    /**
+     * Animation 4: levels and difficulty.
+     *
+     * @return the animation
+     */
     private static Anim levels() {
         Anim a = base();
         String[] names = {"MOON", "MARS", "SATURN"};
@@ -240,6 +334,11 @@ final class TutorialAnims {
     }
 
     // ---------- 5. how to log in ----------
+    /**
+     * Animation 5: how to log in.
+     *
+     * @return the animation
+     */
     private static Anim login() {
         Anim a = base();
         Rectangle card = new Rectangle(170, 50, 360, 340);
@@ -289,6 +388,11 @@ final class TutorialAnims {
     }
 
     // ---------- 6. power-ups ----------
+    /**
+     * Animation 6: power-ups.
+     *
+     * @return the animation
+     */
     private static Anim powerups() {
         Anim a = base();
         Chip[] ch = {new Chip("rocket"), new Chip("moon"), new Chip("star")};

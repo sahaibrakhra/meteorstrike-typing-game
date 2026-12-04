@@ -32,13 +32,21 @@ public class Boss {
     public static final int DEFAULT_ATTACK_DAMAGE = 1;
 
     // Instance fields
+    /** The boss's display name. */
     private final String name;
+    /** Starting and maximum health points. */
     private final int maxHealth;
+    /** Health points left. */
     private int currentHealth;
+    /** Seconds between attacks on the planet. */
     private final double attackIntervalSeconds;
+    /** Seconds until the next attack. */
     private double attackCooldownRemaining;
+    /** Shield bars removed per attack. */
     private final int attackDamage;
+    /** Horizontal centre position in pixels. */
     private double xPos;
+    /** Vertical centre position in pixels. */
     private double yPos;
 
     /**

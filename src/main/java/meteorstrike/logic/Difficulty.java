@@ -8,5 +8,10 @@ package meteorstrike.logic;
  * @author Rayan Ghazal
  */
 public enum Difficulty {
-    NORMAL, MEDIUM, HARDCORE
+    /** The easiest setting, shown to players as "Easy". */
+    NORMAL,
+    /** The middle setting, shown to players as "Normal". */
+    MEDIUM,
+    /** The hardest setting. */
+    HARDCORE
 }

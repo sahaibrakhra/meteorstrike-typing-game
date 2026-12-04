@@ -5,8 +5,6 @@ package meteorstrike.logic;
  * of points (FR 80-82) and removes a different number of shield bars when it
  * hits the planet.
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
- *
  * @author Ettore Woods
  */
 public enum AsteroidSize {

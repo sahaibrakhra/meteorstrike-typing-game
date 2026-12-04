@@ -4,10 +4,12 @@ package meteorstrike.logic;
  * bars, and it is destroyed when none remain. This class only tracks state;
  * deciding what happens when the planet is destroyed is up to GameEngine.
  *
- * @author Ettore
+ * @author Ettore Woods
  */
 public class Planet {
+    /** Shield bars left. */
     private int planetShield;
+    /** The most shield bars the planet can have. */
     private int maxPlanetShield;
 
     /**
@@ -98,7 +100,8 @@ public class Planet {
         return planetShield == 0;
     }
 
-      public void reset() {
+    /** Refills the shield to its maximum, for restarting a level. */
+    public void reset() {
         planetShield = maxPlanetShield;
     }
 

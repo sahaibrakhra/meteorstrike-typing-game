@@ -7,8 +7,11 @@ package meteorstrike.logic;
  * @author Mayar Al Jawhary
  */
 public class Level {
+    /** The level number used for the tutorial. */
     public static final int TUTORIAL_LEVEL = 0;
+    /** The last level, which is also the boss level. */
     public static final int MAX_LEVEL = 5;
+    /** The only word that appears in the tutorial. */
     public static final String TUTORIAL_WORD = "asteroid";
 
     // Level settings for levels 0 to 5. Each index corresponds to a level number.
@@ -38,15 +41,24 @@ public class Level {
     /** Extra falling asteroids allowed on screen at once on Hardcore. */
     private static final int HARDCORE_EXTRA_ON_SCREEN = 1;
 
+    /** Asteroids the player must destroy to clear each level. */
     private static final int[] REQUIRED_ASTEROIDS = {5, 10, 15, 20, 25, 30};
+    /** Word tier used for each level (0 is the tutorial word). */
     private static final int[] WORD_TIERS = {0, 1, 2, 3, 4, 4};
 
+    /** This level's number, 0 (tutorial) to 5. */
     private final int levelNumber;
+    /** Fall speed in pixels per second, before difficulty and ramp. */
     private final double baseSpeed;
+    /** Seconds between new asteroids at the start of the level. */
     private final double spawnRate;
+    /** Asteroids that must be destroyed to clear this level. */
     private final int requiredAsteroids;
+    /** True if this level ends with a boss fight. */
     private final boolean hasBoss;
+    /** The word tier new asteroids take their words from. */
     private final int wordTier;
+    /** Most falling asteroids on screen at once, before difficulty. */
     private final int maxOnScreen;
 
     /**

@@ -147,4 +147,21 @@ public class HighScoreBoardTest {
         board.resetToDefaults();
         assertEquals("turtle", board.getTopTen("1").get(0).getUsername());
     }
+
+    /**
+     * Checks that a player's best on the table is found, and that it
+     * goes back to 0 once a reset removes their scores.
+     */
+    @Test
+    public void bestScoreComesFromTheTable() {
+        HighScoreBoard board = new HighScoreBoard();
+        board.addDefaultScore("1", new HighScoreEntry("dev", 1000));
+        board.addScore("1", new HighScoreEntry("turtle", 300));
+        board.addScore("1", new HighScoreEntry("turtle", 700));
+        assertEquals(700, board.getBestScore("1", "turtle"));
+        assertEquals(0, board.getBestScore("2", "turtle"));
+        board.resetToDefaults();
+        assertEquals(0, board.getBestScore("1", "turtle"));
+        assertEquals(1000, board.getBestScore("1", "dev"));
+    }
 }

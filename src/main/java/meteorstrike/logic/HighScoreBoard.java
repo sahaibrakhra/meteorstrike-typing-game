@@ -68,6 +68,23 @@ public class HighScoreBoard {
     }
 
     /**
+     * Gets a player's best score that is currently on a level's table.
+     *
+     * @param level    the level number
+     * @param username the player's username
+     * @return the player's best score on the table, or 0 if they are not on it
+     */
+    public int getBestScore(String level, String username) {
+        int best = 0;
+        for (HighScoreEntry entry : levels.getOrDefault(level, new ArrayList<>())) {
+            if (entry.getUsername().equals(username)) {
+                best = Math.max(best, entry.getScore());
+            }
+        }
+        return best;
+    }
+
+    /**
      * Replaces all scores with the default developer scores.
      */
     public void resetToDefaults() {

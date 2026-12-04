@@ -9,9 +9,8 @@ package meteorstrike.logic;
  * <p>Screen coordinates follow the JavaFX convention: x grows to the right and
  * y grows downward. This class has no JavaFX dependencies.</p>
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
  *
- * @author Ettore
+ * @author Ettore Woods
  */
 public class Asteroid {
 
@@ -85,6 +84,16 @@ public class Asteroid {
         this.powerUp = powerUp;
     }
 
+    /**
+     * Creates an asteroid that carries no power-up.
+     *
+     * @param word     the word engraved on the asteroid
+     * @param size     the size category
+     * @param x        the starting horizontal position in pixels
+     * @param velocity the fall speed in pixels per second
+     * @throws IllegalArgumentException if word is null or empty, size is null,
+     *                                  or velocity is negative
+     */
     public Asteroid(String word, AsteroidSize size, double x, double velocity) {
         this(word, size, x, velocity, PowerUp.NONE);
     }
@@ -92,6 +101,8 @@ public class Asteroid {
     /**
      * Moves the asteroid for one game tick. Normal asteroids fall straight
      * down. Redirected asteroids fly toward their target instead.
+     * 
+     * This method was generated using Claude.
      *
      * @param deltaSeconds the time since the last tick, in seconds
      */

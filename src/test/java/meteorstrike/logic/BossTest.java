@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  */
 public class BossTest {
 
+    /** A Normal-difficulty boss, new for each test. */
     private Boss boss;
 
     /** Creates a Normal-difficulty boss before each test. */

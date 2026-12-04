@@ -19,12 +19,17 @@ import org.junit.jupiter.api.Test;
  */
 public class GameLoopTest {
 
+    /** Width of the test play area in pixels. */
     private static final double WIDTH = 800;
+    /** Where the planet's surface begins in the test play area. */
     private static final double PLANET_Y = 500;
 
+    /** The small test word bank. */
     private WordBank wordBank;
+    /** The planet used by most tests, with 3 shield bars. */
     private Planet planet;
 
+    /** Loads the test word file and makes a fresh planet before each test. */
     @BeforeEach
     public void setUp() {
         wordBank = new WordBank();
@@ -32,13 +37,22 @@ public class GameLoopTest {
         planet = new Planet(3);
     }
 
-    /** Builds a loop for level 1 on NORMAL with a fixed seed. */
+    /**
+     * Builds a loop for level 1 on NORMAL with a fixed seed.
+     *
+     * @return the loop
+     */
     private GameLoop levelOne() {
         return new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, planet,
                 WIDTH, PLANET_Y, new Random(42));
     }
 
-    /** Types every letter of a word into the loop. */
+    /**
+     * Types every letter of a word into the loop.
+     *
+     * @param loop the loop to type into
+     * @param word the word to type
+     */
     private void type(GameLoop loop, String word) {
         for (char c : word.toCharArray()) {
             loop.handleKey(c);
@@ -214,6 +228,11 @@ public class GameLoopTest {
      * carries a power-up and they all spawn at the same x.
      */
     private static final class PowerUpRandom extends Random {
+        /**
+         * Creates the random source.
+         *
+         * @param seed the seed for every other random number
+         */
         PowerUpRandom(long seed) {
             super(seed);
         }
@@ -227,6 +246,11 @@ public class GameLoopTest {
     /**
      * Returns the inventory the player should have after spending one charge
      * of a power-up and then collecting the power-ups of the caught asteroids.
+     *
+     * @param before the inventory before the power-up was used
+     * @param spent  the power-up that was used
+     * @param caught the asteroids it caught
+     * @return the expected inventory
      */
     private static PowerUpInventory expectedAfter(PowerUpInventory before, PowerUp spent, List<Asteroid> caught) {
         PowerUpInventory expected = new PowerUpInventory();
@@ -516,7 +540,12 @@ public class GameLoopTest {
         assertEquals(1.0 + GameLoop.MAX_RAMP, loop.getRampMultiplier(), 0.0001);
     }
 
-    /** Builds a loop for the boss level with the full word list and a big shield. */
+    /**
+     * Builds a loop for the boss level with the full word list and a big shield.
+     *
+     * @param difficulty the difficulty to play on
+     * @return the loop
+     */
     private GameLoop bossLevel(Difficulty difficulty) {
         WordBank fullBank = new WordBank();
         fullBank.loadBank("/words/words.txt");
@@ -632,7 +661,12 @@ public class GameLoopTest {
         }
     }
 
-    /** Builds a level loop whose planet is far away, so nothing ever crashes. */
+    /**
+     * Builds a level loop whose planet is far away, so nothing ever crashes.
+     *
+     * @param levelNumber the level to play
+     * @return the loop
+     */
     private GameLoop farPlanet(int levelNumber) {
         return new GameLoop(new Level(levelNumber), Difficulty.NORMAL, wordBank, new Planet(5),
                 WIDTH, 1_000_000, new Random(5));
@@ -793,6 +827,11 @@ public class GameLoopTest {
 
     /** A Random that never rolls a power-up, so only the guarantee can give one. */
     private static final class NoLuckRandom extends Random {
+        /**
+         * Creates the random source.
+         *
+         * @param seed the seed for every other random number
+         */
         NoLuckRandom(long seed) {
             super(seed);
         }

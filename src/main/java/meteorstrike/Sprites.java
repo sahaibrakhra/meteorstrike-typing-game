@@ -31,20 +31,45 @@ import java.util.Random;
 /**
  * Code-drawn art (no image files): astronaut mascot, per-level night skies, per-level planet surfaces and the
  * menu planet scene. Levels: 1 = Moon, 2 = Mars, 3 = Saturn.
+ * 
+ * @author Lance Zou
+ * @author Sahaib Rakhra
  */
 public final class Sprites {
+    /** Outline colour. */
     private static final Color INK = Color.web(Ui.BLACK);
+    /** The palette red. */
     private static final Color RED = Color.web(Ui.RED);
+    /** The palette yellow. */
     private static final Color YELLOW = Color.web(Ui.YELLOW);
+    /** The palette cyan. */
     private static final Color CYAN = Color.web(Ui.CYAN);
 
+    /** Holds static drawing code only, so it is never created. */
     private Sprites() {}
 
     // =====================================================================================
     // helpers
     // =====================================================================================
+    /**
+     * Maps a level to one of the three drawn planets.
+     *
+     * @param level the level number
+     * @return 1 (Moon), 2 (Mars) or 3 (Saturn)
+     */
     private static int lvl(int level) { return Math.max(1, Math.min(3, level)); }
 
+    /**
+     * Draws a filled rounded box with a thick black outline.
+     *
+     * @param g    where to draw
+     * @param x    the left edge
+     * @param y    the top edge
+     * @param w    the width
+     * @param h    the height
+     * @param arc  the corner rounding
+     * @param fill the fill
+     */
     private static void box(GraphicsContext g, double x, double y, double w, double h, double arc, Paint fill) {
         g.setFill(fill);
         g.fillRoundRect(x, y, w, h, arc, arc);
@@ -53,6 +78,16 @@ public final class Sprites {
         g.strokeRoundRect(x, y, w, h, arc, arc);
     }
 
+    /**
+     * Draws a filled oval with a thick black outline.
+     *
+     * @param g    where to draw
+     * @param cx   the centre x
+     * @param cy   the centre y
+     * @param rx   the horizontal radius
+     * @param ry   the vertical radius
+     * @param fill the fill
+     */
     private static void ball(GraphicsContext g, double cx, double cy, double rx, double ry, Paint fill) {
         g.setFill(fill);
         g.fillOval(cx - rx, cy - ry, rx * 2, ry * 2);
@@ -61,6 +96,14 @@ public final class Sprites {
         g.strokeOval(cx - rx, cy - ry, rx * 2, ry * 2);
     }
 
+    /**
+     * Limits drawing to a circle until the next restore.
+     *
+     * @param g  where to draw
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param r  the radius
+     */
     private static void clipCircle(GraphicsContext g, double cx, double cy, double r) {
         g.beginPath();
         g.arc(cx, cy, r, r, 0, 360);
@@ -72,12 +115,29 @@ public final class Sprites {
     // astronaut mascot
     // =====================================================================================
     // ---- Kerbal-style astronaut: big round helmet, green face, huge eyes ----
+    /** Colour of the astronaut's suit. */
     private static final Color ORANGE = Color.web("#F5821F");
+    /** Where the astronaut's eyes sit and how big they are, in unscaled drawing units. */
     private static final double EYE_Y = 122, EYE_LX = 133, EYE_RX = 167, EYE_RAD_X = 17, EYE_RAD_Y = 22;
 
+    /**
+     * Blends between two values.
+     *
+     * @param a the value at t = 0
+     * @param b the value at t = 1
+     * @param t how far to blend, 0 to 1
+     * @return the blended value
+     */
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
-    /** Everything except the eyes. armL / armR = arm angles in degrees; mood 0 = smile, 1 = happy, 2 = ouch. */
+    /**
+     * Everything except the eyes. armL / armR = arm angles in degrees; mood 0 = smile, 1 = happy, 2 = ouch.
+     *
+     * @param g    where to draw
+     * @param armL the left arm angle in degrees
+     * @param armR the right arm angle in degrees
+     * @param mood the face to draw
+     */
     private static void drawKerbalBody(GraphicsContext g, double armL, double armR, int mood) {
         g.setLineCap(StrokeLineCap.ROUND);
         Color white = Color.web("#F2F2F2");
@@ -143,7 +203,15 @@ public final class Sprites {
         }
     }
 
-    /** How far a pupil at (ex, ey) shifts to look toward (mx, my). */
+    /**
+     * How far a pupil at (ex, ey) shifts to look toward (mx, my).
+     *
+     * @param ex the eye centre x
+     * @param ey the eye centre y
+     * @param mx the x position to look at
+     * @param my the y position to look at
+     * @return the pupil offset as {x, y}
+     */
     private static double[] look(double ex, double ey, double mx, double my) {
         double dx = mx - ex, dy = my - ey, d = Math.hypot(dx, dy);
         if (d < 1) return new double[]{0, 0};
@@ -151,6 +219,16 @@ public final class Sprites {
         return new double[]{dx / d * f * 7, dy / d * f * 10};
     }
 
+    /**
+     * Draws one eye with its pupil and glint.
+     *
+     * @param g  where to draw
+     * @param ex the eye centre x
+     * @param ey the eye centre y
+     * @param ox the pupil's x offset
+     * @param oy the pupil's y offset
+     * @param ps the pupil size (1 = normal)
+     */
     private static void eye(GraphicsContext g, double ex, double ey, double ox, double oy, double ps) {
         g.setFill(Color.WHITE);
         g.fillOval(ex - EYE_RAD_X, ey - EYE_RAD_Y, EYE_RAD_X * 2, EYE_RAD_Y * 2);
@@ -169,7 +247,14 @@ public final class Sprites {
         g.strokeOval(ex - EYE_RAD_X, ey - EYE_RAD_Y, EYE_RAD_X * 2, EYE_RAD_Y * 2);
     }
 
-    /** Eyes + visor glare. l / r = pupil offsets of the left / right eye, ps = pupil size (1 = normal). */
+    /**
+     * Eyes + visor glare. l / r = pupil offsets of the left / right eye, ps = pupil size (1 = normal).
+     *
+     * @param g  where to draw
+     * @param l  the left pupil offset
+     * @param r  the right pupil offset
+     * @param ps the pupil size
+     */
     private static void drawKerbalEyes(GraphicsContext g, double[] l, double[] r, double ps) {
         eye(g, EYE_LX, EYE_Y, l[0], l[1], ps);
         eye(g, EYE_RX, EYE_Y, r[0], r[1], ps);
@@ -186,21 +271,42 @@ public final class Sprites {
      * pointed with {@link #lookAtScene}. {@link #cheer(boolean)} and {@link #hurt()} play reactions.
      */
     public static final class Astro {
+        /** The node to add to a screen. */
         public final StackPane root;
+        /** Scale, and the scaled width and height. */
         private final double k, w, h;
+        /** The body and the eyes are drawn on separate canvases, so looking around only repaints the eyes. */
         private final Canvas body, eyes;
+        /** Drawing contexts for the body and eye canvases. */
         private final GraphicsContext bg, eg;
+        /** The rig holds the drawing and bobs; react moves for cheers and hurts. */
         private final Pane rig, react;
+        /** Arm pose: 0 = arms down, 1 = arms up. */
         private final SimpleDoubleProperty pose = new SimpleDoubleProperty(0);
+        /** The normal red shadow and the glow shown when hurt. */
         private final DropShadow shadow, hurtGlow;
+        /** The endless bob and side-to-side drift. */
         private final Timeline bob, drift;
+        /** Turns mouse movement into looking, when mouse tracking is on. */
         private final EventHandler<MouseEvent> track;
+        /** Face: 0 = smile, 1 = happy, 2 = ouch. */
         private int mood = 0;
+        /** Pupil size, 1 = normal. */
         private double pupil = 1.0;
+        /** Pupil offsets of the left and right eye. */
         private double[] offL = {-5, 2}, offR = {-5, 2};
+        /** The reaction now playing, or null. */
         private Timeline reactTl;
+        /** Until when (in milliseconds) a hurt or big cheer blocks small cheers. */
         private long hurtUntil = 0, bigUntil = 0;
 
+        /**
+         * Creates an astronaut.
+         *
+         * @param k          the scale (1 = 300 x 430)
+         * @param trackMouse true if the eyes follow the mouse
+         * @param tilt       the resting tilt in degrees
+         */
         Astro(double k, boolean trackMouse, double tilt) {
             this.k = k;
             this.w = 300 * k;
@@ -256,12 +362,18 @@ public final class Sprites {
             root.setOnMouseClicked(e -> cheer(true));                // click him to make him cheer
         }
 
+        /**
+         * Fixes a region to the astronaut's size.
+         *
+         * @param r the region
+         */
         private void fixSize(Region r) {
             r.setMinSize(w, h);
             r.setPrefSize(w, h);
             r.setMaxSize(w, h);
         }
 
+        /** Repaints the body with the current pose and mood. */
         private void drawBody() {
             bg.clearRect(0, 0, w, h);
             bg.save();
@@ -270,6 +382,7 @@ public final class Sprites {
             bg.restore();
         }
 
+        /** Repaints the eyes with the current pupil offsets and size. */
         private void drawEyes() {
             eg.clearRect(0, 0, w, h);
             eg.save();
@@ -278,6 +391,12 @@ public final class Sprites {
             eg.restore();
         }
 
+        /**
+         * Points the eyes, repainting only if they moved noticeably.
+         *
+         * @param l the left pupil offset
+         * @param r the right pupil offset
+         */
         private void setLook(double[] l, double[] r) {
             if (Math.abs(l[0] - offL[0]) + Math.abs(l[1] - offL[1]) + Math.abs(r[0] - offR[0]) + Math.abs(r[1] - offR[1]) < 0.5) return;
             offL = l;
@@ -285,7 +404,12 @@ public final class Sprites {
             drawEyes();
         }
 
-        /** Look toward a point given in scene coordinates (e.g. the mouse, or a falling asteroid). */
+        /**
+         * Look toward a point given in scene coordinates (e.g. the mouse, or a falling asteroid).
+         *
+         * @param sx the scene x position
+         * @param sy the scene y position
+         */
         public void lookAtScene(double sx, double sy) {
             Point2D p = eyes.sceneToLocal(sx, sy);
             if (p == null) return;
@@ -296,7 +420,11 @@ public final class Sprites {
         /** Look up and to the right (toward the sky). */
         public void lookDefault() { setLook(new double[]{5, -6}, new double[]{5, -6}); }
 
-        /** Happy reaction. big = arms up + bigger hop (word finished); small = quick hop (correct letter). */
+        /**
+         * Happy reaction. big = arms up + bigger hop (word finished); small = quick hop (correct letter).
+         *
+         * @param big true for the big reaction, false for the small one
+         */
         public void cheer(boolean big) {
             long now = System.currentTimeMillis();
             if (!big && (now < hurtUntil || now < bigUntil)) return;
@@ -360,12 +488,23 @@ public final class Sprites {
         }
     }
 
-    /** Floating astronaut at scale k (1.0 = 300 x 430), tilted by tilt degrees (positive leans right). */
+    /**
+     * Floating astronaut at scale k (1.0 = 300 x 430), tilted by tilt degrees (positive leans right).
+     *
+     * @param k          the scale
+     * @param trackMouse true if the eyes follow the mouse
+     * @param tilt       the tilt in degrees
+     * @return the astronaut
+     */
     public static Astro astro(double k, boolean trackMouse, double tilt) {
         return new Astro(k, trackMouse, tilt);
     }
 
-    /** Big mascot for the login screen; his eyes follow the mouse cursor. */
+    /**
+     * Big mascot for the login screen; his eyes follow the mouse cursor.
+     *
+     * @return the astronaut's node
+     */
     public static StackPane astronaut() {
         return astro(1.0, true, -8).root;
     }
@@ -373,6 +512,14 @@ public final class Sprites {
     // =====================================================================================
     // celestial bodies
     // =====================================================================================
+    /**
+     * Draws the Earth with its atmosphere glow.
+     *
+     * @param g  where to draw
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param r  the radius
+     */
     private static void earth(GraphicsContext g, double cx, double cy, double r) {
         g.setFill(new RadialGradient(0, 0, cx, cy, r * 1.5, false, CycleMethod.NO_CYCLE,
                 new Stop(0.6, Color.web("#6EC6FF", 0.35)), new Stop(1, Color.web("#6EC6FF", 0))));
@@ -397,6 +544,16 @@ public final class Sprites {
         g.strokeOval(cx - r, cy - r, r * 2, r * 2);
     }
 
+    /**
+     * Draws a shaded moon with craters.
+     *
+     * @param g  where to draw
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param r  the radius
+     * @param c1 the light colour
+     * @param c2 the dark colour
+     */
     private static void moonBody(GraphicsContext g, double cx, double cy, double r, String c1, String c2) {
         g.setFill(new RadialGradient(0, 0, cx - r * 0.4, cy - r * 0.4, r * 1.7, false, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.web(c1)), new Stop(1, Color.web(c2))));
@@ -415,6 +572,15 @@ public final class Sprites {
         g.strokeOval(cx - r, cy - r, r * 2, r * 2);
     }
 
+    /**
+     * Draws half of Saturn's rings, so the planet can sit between the two halves.
+     *
+     * @param g    where to draw
+     * @param cx   the centre x
+     * @param cy   the centre y
+     * @param r    the planet's radius
+     * @param back true for the half behind the planet
+     */
     private static void ring(GraphicsContext g, double cx, double cy, double r, boolean back) {
         g.save();
         g.translate(cx, cy);
@@ -431,7 +597,15 @@ public final class Sprites {
         g.restore();
     }
 
-    /** A whole planet for level 1 (Moon), 2 (Mars) or 3 (Saturn, with rings). */
+    /**
+     * A whole planet for level 1 (Moon), 2 (Mars) or 3 (Saturn, with rings).
+     *
+     * @param g  where to draw
+     * @param lv the drawn planet, 1 to 3
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param r  the radius
+     */
     private static void planet(GraphicsContext g, int lv, double cx, double cy, double r) {
         if (lv == 3) ring(g, cx, cy, r, true);
         String a = lv == 1 ? "#F1F1F1" : (lv == 2 ? "#FF8A5C" : "#FBE6A0");
@@ -477,7 +651,14 @@ public final class Sprites {
         if (lv == 3) ring(g, cx, cy, r, false);
     }
 
-    /** Jupiter (banded gas giant with the Great Red Spot), seen from Saturn's surface in level 3. */
+    /**
+     * Jupiter (banded gas giant with the Great Red Spot), seen from Saturn's surface in level 3.
+     *
+     * @param g  where to draw
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param r  the radius
+     */
     private static void jupiter(GraphicsContext g, double cx, double cy, double r) {
         g.setFill(new RadialGradient(0, 0, cx - r * 0.4, cy - r * 0.45, r * 1.7, false, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.web("#F2D8B0")), new Stop(1, Color.web("#8A5A3A"))));
@@ -506,7 +687,12 @@ public final class Sprites {
         g.strokeOval(cx - r, cy - r, r * 2, r * 2);
     }
 
-    /** Planet picture for the level-select screen (170 x 150): the planet you are playing on. */
+    /**
+     * Planet picture for the level-select screen (170 x 150): the planet you are playing on.
+     *
+     * @param level the drawn planet, 1 to 3
+     * @return the picture
+     */
     public static Canvas planetIcon(int level) {
         int lv = lvl(level);
         Canvas c = new Canvas(170, 150);
@@ -524,6 +710,12 @@ public final class Sprites {
      * Night sky. Level 1 (Moon): black sky, bright stars, Earth. Level 2 (Mars): dusty rust-coloured sky, two
      * moons, a small cold sun. Level 3 (Saturn): violet sky with nebulae, Jupiter, moons and Saturn's rings arching overhead.
      * {@code bodies=false} leaves out the big celestial bodies (used for the small menu scene).
+     *
+     * @param level  the drawn planet, 1 to 3
+     * @param w      the width
+     * @param h      the height
+     * @param bodies true to draw the big celestial bodies
+     * @return the sky
      */
     public static Canvas sky(int level, double w, double h, boolean bodies) {
         int lv = lvl(level);
@@ -616,18 +808,43 @@ public final class Sprites {
     // =====================================================================================
     // planet surface the astronaut stands on (gameplay)
     // =====================================================================================
+    /**
+     * The height of the horizon curve at a point.
+     *
+     * @param x the x position
+     * @param w the surface width
+     * @return the y of the surface
+     */
     private static double surfY(double x, double w) {          // gentle horizon curve: top ~38 at the centre
         final double R = 3000, top = 38;
         double dx = x - w / 2;
         return top + R - Math.sqrt(R * R - dx * dx);
     }
 
+    /**
+     * Picks a random spot on the ground.
+     *
+     * @param q the random source
+     * @param w the surface width
+     * @param h the surface height
+     * @return x, y and depth (0 = far, 1 = near)
+     */
     private static double[] spot(Random q, double w, double h) {   // x, y, depth (0 = far, 1 = near)
         double x = q.nextDouble() * w, sy = surfY(x, w);
         double y = sy + 8 + q.nextDouble() * (h - sy - 8);
         return new double[]{x, y, (y - sy) / (h - sy)};
     }
 
+    /**
+     * Draws a flattened crater.
+     *
+     * @param g     where to draw
+     * @param x     the centre x
+     * @param y     the centre y
+     * @param rx    the horizontal radius
+     * @param dark  the shadow colour
+     * @param aDark the shadow opacity
+     */
     private static void crater(GraphicsContext g, double x, double y, double rx, String dark, double aDark) {
         double ry = rx * 0.32;
         g.setFill(Color.web(dark, aDark));
@@ -637,6 +854,17 @@ public final class Sprites {
         g.strokeArc(x - rx, y - ry, rx * 2, ry * 2, 180, 180, ArcType.OPEN);
     }
 
+    /**
+     * Draws a wavy ridge line across the ground.
+     *
+     * @param g   where to draw
+     * @param y0  the base height
+     * @param ny  the height offset at each 80 px step
+     * @param col the colour
+     * @param a   the opacity
+     * @param lw  the line width
+     * @param dy  extra vertical offset
+     */
     private static void ridge(GraphicsContext g, double y0, double[] ny, String col, double a, double lw, double dy) {
         g.setStroke(Color.web(col, a));
         g.setLineWidth(lw);
@@ -649,6 +877,14 @@ public final class Sprites {
         g.stroke();
     }
 
+    /**
+     * Draws a level's ground details, such as craters, rocks and dunes.
+     *
+     * @param g  where to draw
+     * @param lv the drawn planet, 1 to 3
+     * @param w  the surface width
+     * @param h  the surface height
+     */
     private static void details(GraphicsContext g, int lv, double w, double h) {
         Random q = new Random(lv * 17L + 3);
         if (lv == 1) {                                                              // Moon: craters + pebbles
@@ -728,6 +964,14 @@ public final class Sprites {
         }
     }
 
+    /**
+     * Draws the planet surface under the play field.
+     *
+     * @param level the level number
+     * @param w     the width
+     * @param h     the height
+     * @return the drawing
+     */
     public static Canvas ground(int level, double w, double h) {
         int lv = lvl(level);
         Canvas c = new Canvas(w, h);
@@ -796,7 +1040,15 @@ public final class Sprites {
         return c;
     }
 
-    /** Gameplay ground: planet surface for the level with the (floating) astronaut hovering just above it. */
+    /**
+     * Gameplay ground: planet surface for the level with the (floating) astronaut hovering just above it.
+     *
+     * @param level the level number
+     * @param w     the width
+     * @param h     the height
+     * @param astro the astronaut to place above the ground
+     * @return the scene
+     */
     public static Pane groundScene(int level, double w, double h, Astro astro) {
         int lv = lvl(level);
         Canvas ground = ground(lv, w, h);
@@ -814,6 +1066,12 @@ public final class Sprites {
     // =====================================================================================
     // menu planet scene (300 x 170), follows the selected level
     // =====================================================================================
+    /**
+     * Draws the small planet scene on the menu, for the selected level.
+     *
+     * @param level the level number
+     * @return the scene
+     */
     public static StackPane planetScene(int level) {
         int lv = lvl(level);
         final double w = 300, h = 170;

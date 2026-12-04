@@ -246,6 +246,8 @@ public class JsonDataRepositoryTest {
 
     /**
      * Checks that a corrupt credentials file does not crash loading.
+     *
+     * @throws Exception if the test file cannot be written
      */
     @Test
     public void corruptAccountFileReturnsNull() throws Exception {
@@ -256,6 +258,8 @@ public class JsonDataRepositoryTest {
 
     /**
      * Checks that a corrupt high score file gives an empty board.
+     *
+     * @throws Exception if the test file cannot be written
      */
     @Test
     public void corruptHighScoresFileGivesEmptyBoard() throws Exception {

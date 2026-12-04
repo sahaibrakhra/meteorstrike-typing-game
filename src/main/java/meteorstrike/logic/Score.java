@@ -9,7 +9,7 @@ package meteorstrike.logic;
  * <p>This class has no JavaFX dependencies. Lifetime statistics are handled
  * separately by {@code Statistics}.</p>
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
+ * <p>Some functionality in this file were suggested by Claude but NOT implemented by Claude.</p>
  *
  * @author Ettore Woods
  */

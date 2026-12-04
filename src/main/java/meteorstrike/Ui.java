@@ -34,33 +34,70 @@ import java.util.Random;
  * Shared look-and-feel: Persona 5 Royal inspired. Red / black / white blocks, hard offset shadows,
  * skewed buttons, halftone + star backdrops. The UI is laid out in a 1280x720 design space which Main
  * scales to the 1920x1080 window.
+ * 
+ * @author Lance Zou
+ * @author Sahaib Rakhra
  */
 public final class Ui {
+    /** Width and height of the design space every screen is laid out in. */
     public static final double W = 1280, H = 720;
+    /** The colour palette, as hex strings. */
     public static final String RED = "#E60012", BLACK = "#0A0A0A", YELLOW = "#FFE600", CYAN = "#19C8D8",
             PAPER = "#F4F1EA", GRAY = "#9A9A9A",
             GLOW = "#FFC857";            // keyboard-focus highlight: soft warm amber (was cyan)
+    /** CSS for the display font used on headings and buttons. */
     private static final String DISPLAY = "-fx-font-family:'Impact','Arial Black',sans-serif;";
 
+    /** Holds static helpers only, so it is never created. */
     private Ui() {}
 
     // ---------- effects ----------
+    /**
+     * A hard drop shadow offset down and to the right.
+     *
+     * @param color the shadow colour
+     * @return the effect
+     */
     private static DropShadow hardShadow(String color) {
         return new DropShadow(BlurType.THREE_PASS_BOX, Color.web(color), 0, 1, 5, 5);
     }
 
+    /**
+     * The glow shown around the node with keyboard focus.
+     *
+     * @return the effect
+     */
     private static DropShadow glow() {      // keyboard-focus highlight
         return new DropShadow(BlurType.GAUSSIAN, Color.web(GLOW), 24, 0.6, 0, 0);
     }
 
-    /** Make any node show a glow while it has keyboard focus (Tab highlight). */
+    /**
+     * Make any node show a glow while it has keyboard focus (Tab highlight).
+     *
+     * @param n the node
+     */
     public static void glowOnFocus(Node n) {
         n.focusedProperty().addListener((o, a, f) -> n.setEffect(f ? glow() : null));
     }
 
     // ---------- buttons ----------
+    /**
+     * Checks whether a background colour needs a white border.
+     *
+     * @param c the background colour
+     * @return true for black and red
+     */
     private static boolean dark(String c) { return c.equals(BLACK) || c.equals(RED); }
 
+    /**
+     * Builds a button's CSS.
+     *
+     * @param bg      the background colour
+     * @param fg      the text colour
+     * @param fs      the font size
+     * @param focused true while the button has keyboard focus
+     * @return the CSS
+     */
     private static String btnStyle(String bg, String fg, int fs, boolean focused) {
         String border = focused ? "#FFFFFF" : (dark(bg) ? "#FFFFFF" : BLACK);
         return "-fx-background-color:" + bg + ";-fx-text-fill:" + fg + ";" + DISPLAY + "-fx-font-size:" + fs
@@ -71,6 +108,14 @@ public final class Ui {
     /**
      * Skewed menu button. Hover or keyboard focus = swaps to red (or white if already red), pops bigger and
      * (focus only) glows amber. Pressing flashes yellow.
+     *
+     * @param text   the button text
+     * @param bg     the background colour
+     * @param fg     the text colour
+     * @param w      the width
+     * @param h      the height
+     * @param action what the button does
+     * @return the button
      */
     public static Button btn(String text, String bg, String fg, double w, double h, Runnable action) {
         Button b = new Button(text);
@@ -98,7 +143,13 @@ public final class Ui {
         return b;
     }
 
-    /** Segmented toggle (difficulty, session/lifetime...). Selected = red; focused = yellow border + glow. */
+    /**
+     * Segmented toggle (difficulty, session/lifetime...). Selected = red; focused = yellow border + glow.
+     *
+     * @param text the toggle text
+     * @param g    the group it belongs to
+     * @return the toggle
+     */
     public static ToggleButton toggle(String text, ToggleGroup g) {
         ToggleButton t = new ToggleButton(text);
         t.setToggleGroup(g);
@@ -120,13 +171,28 @@ public final class Ui {
     }
 
     // ---------- text ----------
+    /**
+     * Creates a text label.
+     *
+     * @param text  the text
+     * @param size  the font size
+     * @param color the text colour
+     * @param bold  true for bold
+     * @return the label
+     */
     public static Label lbl(String text, int size, String color, boolean bold) {
         Label l = new Label(text);
         l.setStyle("-fx-font-size:" + size + "px;-fx-text-fill:" + color + ";" + (bold ? "-fx-font-weight:bold;" : ""));
         return l;
     }
 
-    /** Screen heading: white on a black slab with a red offset shadow. */
+    /**
+     * Screen heading: white on a black slab with a red offset shadow.
+     *
+     * @param text the heading text
+     * @param size the font size
+     * @return the heading
+     */
     public static Label title(String text, int size) {
         Label l = new Label(text);
         l.setStyle(DISPLAY + "-fx-font-size:" + size + "px;-fx-text-fill:white;-fx-background-color:" + BLACK
@@ -135,7 +201,13 @@ public final class Ui {
         return l;
     }
 
-    /** Game logo: white on a red slab. */
+    /**
+     * Game logo: white on a red slab.
+     *
+     * @param text the logo text
+     * @param size the font size
+     * @return the logo
+     */
     public static Label logo(String text, int size) {
         Label l = new Label(text);
         l.setStyle(DISPLAY + "-fx-font-size:" + size + "px;-fx-text-fill:white;-fx-background-color:" + RED
@@ -146,6 +218,12 @@ public final class Ui {
     }
 
     // ---------- containers ----------
+    /**
+     * Creates a white panel with a black border and a red shadow.
+     *
+     * @param kids what goes inside
+     * @return the panel
+     */
     public static VBox panel(Node... kids) {
         VBox p = new VBox(10, kids);
         p.setPadding(new Insets(16));
@@ -155,7 +233,13 @@ public final class Ui {
         return p;
     }
 
-    /** Popup / card with a clear black title bar, so every sub-window has a readable heading. */
+    /**
+     * Popup / card with a clear black title bar, so every sub-window has a readable heading.
+     *
+     * @param title the title bar text
+     * @param body  what goes under the title
+     * @return the popup
+     */
     public static VBox dialog(String title, Node... body) {
         Label h = new Label(title);
         h.setMaxWidth(Double.MAX_VALUE);
@@ -170,16 +254,29 @@ public final class Ui {
         return d;
     }
 
+    /** CSS for a text field without focus. */
     private static final String FIELD = "-fx-background-color:white;-fx-border-color:" + BLACK
             + ";-fx-border-width:3;-fx-background-radius:0;-fx-border-radius:0;-fx-font-size:16px;-fx-padding:9;";
+    /** CSS for a text field with keyboard focus. */
     private static final String FIELD_FOCUS = "-fx-background-color:white;-fx-border-color:" + RED
             + ";-fx-border-width:5;-fx-background-radius:0;-fx-border-radius:0;-fx-font-size:16px;-fx-padding:7;";
 
+    /**
+     * Gives a text field the game style and a thicker red border while focused.
+     *
+     * @param f the field
+     */
     private static void styleField(TextField f) {
         f.setStyle(FIELD);
         f.focusedProperty().addListener((o, a, foc) -> f.setStyle(foc ? FIELD_FOCUS : FIELD));
     }
 
+    /**
+     * Creates a styled text field.
+     *
+     * @param prompt the hint shown while it is empty
+     * @return the field
+     */
     public static TextField field(String prompt) {
         TextField f = new TextField();
         f.setPromptText(prompt);
@@ -187,6 +284,12 @@ public final class Ui {
         return f;
     }
 
+    /**
+     * Creates a styled password field.
+     *
+     * @param prompt the hint shown while it is empty
+     * @return the field
+     */
     public static PasswordField pass(String prompt) {
         PasswordField f = new PasswordField();
         f.setPromptText(prompt);
@@ -194,6 +297,12 @@ public final class Ui {
         return f;
     }
 
+    /**
+     * Creates the footer bar of key hints at the bottom of a screen.
+     *
+     * @param hints the hints to show
+     * @return the footer
+     */
     public static HBox footer(String hints) {
         Label l = lbl(hints, 13, "white", true);
         HBox f = new HBox(l);
@@ -203,6 +312,11 @@ public final class Ui {
         return f;
     }
 
+    /**
+     * Shakes a node from side to side, to show a mistake.
+     *
+     * @param n the node
+     */
     public static void shake(Node n) {
         new Timeline(
                 new KeyFrame(Duration.ZERO, new KeyValue(n.translateXProperty(), 0)),
@@ -213,7 +327,12 @@ public final class Ui {
                 new KeyFrame(Duration.millis(250), new KeyValue(n.translateXProperty(), 0))).play();
     }
 
-    /** Shield colour: green (full) -> yellow -> red (empty). Used by the gameplay status bar. */
+    /**
+     * Shield colour: green (full) -> yellow -> red (empty). Used by the gameplay status bar.
+     *
+     * @param shield the shield bars left, 0 to 5
+     * @return the colour
+     */
     public static Color shieldColor(int shield) {
         double f = Math.max(0, Math.min(1, shield / 5.0));
         Color g = Color.web("#2EA043"), y = Color.web("#E8C400"), r = Color.web("#D7192D");
@@ -221,6 +340,16 @@ public final class Ui {
     }
 
     // ---------- backdrops ----------
+    /**
+     * Draws a five-pointed star.
+     *
+     * @param g      where to draw
+     * @param cx     the centre x
+     * @param cy     the centre y
+     * @param r      the outer radius
+     * @param fill   the fill colour
+     * @param stroke the outline colour
+     */
     private static void star(GraphicsContext g, double cx, double cy, double r, Color fill, Color stroke) {
         double[] xs = new double[10], ys = new double[10];
         for (int i = 0; i < 10; i++) {
@@ -235,7 +364,13 @@ public final class Ui {
         g.strokePolygon(xs, ys, 10);
     }
 
-    /** Persona-style backdrop: black base, big colour shard, white sliver, halftone dots, comic stars. */
+    /**
+     * Persona-style backdrop: black base, big colour shard, white sliver, halftone dots, comic stars.
+     *
+     * @param color the shard colour
+     * @param calm  true for a quieter version
+     * @return the backdrop
+     */
     public static Pane art(String color, boolean calm) {
         Canvas c = new Canvas(W, H);
         GraphicsContext g = c.getGraphicsContext2D();
@@ -283,7 +418,13 @@ public final class Ui {
         return p;
     }
 
-    /** Night sky with a gradient and a field of small stars (gameplay + tutorial animations). */
+    /**
+     * Night sky with a gradient and a field of small stars (gameplay + tutorial animations).
+     *
+     * @param w the width
+     * @param h the height
+     * @return the sky
+     */
     public static Canvas nightSky(double w, double h) {
         Canvas c = new Canvas(w, h);
         GraphicsContext g = c.getGraphicsContext2D();

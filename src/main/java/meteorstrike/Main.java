@@ -17,28 +17,54 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Consumer;
 
-/** Window (1920x1080), screen switching, popup stack and global keyboard handling. */
+/** Window (1920x1080), screen switching, popup stack and global keyboard handling. 
+ * 
+ * @author Lance Zou
+ * @author Sahaib Rakhra
+*/
 public class Main extends Application {
     /** The one game name. Used for the window title and every screen, so they always match. */
     static final String TITLE = "METEOR STRIKE";
 
     /** Labels for the three difficulties, in the order of {@link meteorstrike.logic.Difficulty} (NORMAL, MEDIUM, HARDCORE). Speeds come from Level. */
     static final String[] DIFFS = {"Easy", "Normal", "Hardcore"};
+    /** The chosen difficulty index (0 Easy, 1 Normal, 2 Hardcore). */
     static int difficulty = 0;
+    /** Whether sound is on. */
     static boolean soundOn = true;
 
+    /** The logged-in player's name, shown on screens. */
     static String user = "player";
+    /** What Esc does on the current screen. */
     static Runnable back;               // what Esc does on the current screen
+    /** Receives typed characters during gameplay. */
     static Consumer<String> typed;      // receives typed characters (gameplay only)
+    /** Cleanup to run when the current screen is replaced. */
     static Runnable onLeave;            // cleanup when the current screen is replaced
 
+    /** The game window. */
     private static Stage stage;
+    /** The current screen, and the popups shown on top of it. */
     private static StackPane content, overlays;
 
+    /** One popup on the popup stack. */
     private static final class Layer {
-        final Node node; final Runnable onClose; final boolean dismissable;
+        /** The popup node. */
+        final Node node;
+        /** What runs when Esc closes the popup, or null. */
+        final Runnable onClose;
+        /** True if Esc may close the popup. */
+        final boolean dismissable;
+        /**
+         * Creates a popup entry.
+         *
+         * @param n the popup node
+         * @param c what runs when Esc closes it, or null
+         * @param d true if Esc may close it
+         */
         Layer(Node n, Runnable c, boolean d) { node = n; onClose = c; dismissable = d; }
     }
+    /** The open popups, newest first. */
     private static final Deque<Layer> layers = new ArrayDeque<>();
 
     @Override
@@ -92,9 +118,15 @@ public class Main extends Application {
         stage.setOnCloseRequest(e -> GameData.save());   // closing the window keeps the player's progress
         stage.centerOnScreen();
         stage.show();
-        Screens.toLogin();
+        Screens.toMainMenu();
     }
 
+    /**
+     * Replaces the current screen and closes any popups.
+     *
+     * @param screen     the new screen
+     * @param backAction what Esc does on it, or null
+     */
     static void show(Parent screen, Runnable backAction) {
         if (onLeave != null) { onLeave.run(); onLeave = null; }
         layers.clear();
@@ -105,6 +137,13 @@ public class Main extends Application {
         content.getChildren().setAll(screen);
     }
 
+    /**
+     * Shows a popup over the current screen.
+     *
+     * @param n           the popup
+     * @param onClose     what runs when Esc closes it, or null
+     * @param dismissable true if Esc may close it
+     */
     static void overlay(Node n, Runnable onClose, boolean dismissable) {
         StackPane dim = new StackPane(n);
         dim.setStyle("-fx-background-color:rgba(0,0,0,0.65);");
@@ -113,6 +152,7 @@ public class Main extends Application {
         overlays.setMouseTransparent(false);
     }
 
+    /** Closes the newest popup. */
     static void closeOverlay() {
         if (layers.isEmpty()) return;
         Layer l = layers.pop();
@@ -120,6 +160,7 @@ public class Main extends Application {
         overlays.setMouseTransparent(layers.isEmpty());
     }
 
+    /** Handles Esc: closes the newest popup if allowed, otherwise goes back. */
     private static void esc() {
         if (!layers.isEmpty()) {
             Layer l = layers.peek();
@@ -133,8 +174,26 @@ public class Main extends Application {
     }
 
     // ---- accounts: backed by AccountManager and the JSON files in GameData.DATA_FOLDER ----
+    /**
+     * Logs a player in.
+     *
+     * @param u the username
+     * @param p the password
+     * @return true if the login worked
+     */
     static boolean authenticate(String u, String p) { return GameData.login(u.trim(), p); }
+    /**
+     * Unlocks parent / teacher mode.
+     *
+     * @param p the parent password
+     * @return true if the password was right
+     */
     static boolean checkParent(String p) { return GameData.accounts().loginParent(p); }
 
+    /**
+     * Starts the game.
+     *
+     * @param args command line arguments, passed to JavaFX
+     */
     public static void main(String[] args) { launch(args); }
 }

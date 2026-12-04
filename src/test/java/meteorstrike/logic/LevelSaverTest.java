@@ -20,16 +20,23 @@ import org.junit.jupiter.api.io.TempDir;
  */
 public class LevelSaverTest {
 
+    /** The test player's username. */
     private static final String USER = "pilot";
+    /** The test player's password, which follows the password rules. */
     private static final String PASS = "typ!ng#1";
 
+    /** A temporary folder that JUnit creates and deletes for each test. */
     @TempDir
     Path tempDir;
 
+    /** The repository the saver writes to. */
     private JsonDataRepository repo;
+    /** The account manager holding the logged in test player. */
     private AccountManager manager;
+    /** The saver under test. */
     private LevelSaver saver;
 
+    /** Creates and logs in a test player in a fresh folder before each test. */
     @BeforeEach
     public void setUp() {
         repo = new JsonDataRepository(tempDir.toString());
@@ -39,7 +46,12 @@ public class LevelSaverTest {
         saver = new LevelSaver(manager, repo);
     }
 
-    /** A summary with the given score and 60 seconds of play. */
+    /**
+     * A summary with the given score and 60 seconds of play.
+     *
+     * @param score the score
+     * @return the summary
+     */
     private LevelSummary summary(int score) {
         return new LevelSummary(score, 10, 2, 40.0, 90.0, 60.0);
     }
@@ -111,6 +123,29 @@ public class LevelSaverTest {
         assertEquals(500, top.get(0).getScore());
         saver.saveLevelResult(1, summary(700), true, 0, false);
         assertEquals(700, repo.loadHighScores().getTopTen("1").get(0).getScore());
+    }
+
+    /**
+     * Regression: after a parent resets the high scores, a new score must
+     * show up on the table even if it is lower than the player's old
+     * personal best (the old best is no longer on the table).
+     */
+    @Test
+    public void scoreShowsAfterParentResetsHighScores() {
+        saver.saveLevelResult(1, summary(500), true, 0, false);
+        manager.setupParentalPassword("teacher123");
+        assertTrue(manager.loginParent("teacher123"));
+        manager.resetGlobalHighScores();
+        manager.logoutParent();
+        assertTrue(repo.loadHighScores().getTopTen("1").isEmpty());
+
+        assertTrue(saver.saveLevelResult(1, summary(200), true, 0, false));
+        List<HighScoreEntry> top = repo.loadHighScores().getTopTen("1");
+        assertEquals(1, top.size());
+        assertEquals(USER, top.get(0).getUsername());
+        assertEquals(200, top.get(0).getScore());
+        // the personal best on the level select screen is kept
+        assertEquals(500, repo.loadAccount(USER).getProgress().getHighScore(1));
     }
 
     /** The tutorial saves nothing. */

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
  */
 public class WordBankTest {
 
+    /** The word bank under test, new for each test. */
     private WordBank bank;
 
     /** Creates a new WordBank before each test. */

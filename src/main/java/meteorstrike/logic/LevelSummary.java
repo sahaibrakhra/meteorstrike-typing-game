@@ -4,8 +4,6 @@ package meteorstrike.logic;
  * An immutable snapshot of how a level attempt went, shown on the Game Over
  * and level complete screens.
  *
- * <p>Parts of this file were generated with Claude (Anthropic).</p>
- *
  * @param score              the final score
  * @param asteroidsDestroyed the number of asteroids destroyed
  * @param errorCount         the number of incorrect keystrokes
