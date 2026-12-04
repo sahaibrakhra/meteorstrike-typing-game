@@ -1,12 +1,14 @@
 package meteorstrike.logic;
- 
+
 import static org.junit.jupiter.api.Assertions.*;
- 
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
- 
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
- 
+
 /**
  * Unit tests for GameLoop.java. Uses the small test word file, so every
  * tier 1 word is "cat" or "sun".
@@ -16,33 +18,33 @@ import org.junit.jupiter.api.Test;
  * @author Ettore Woods
  */
 public class GameLoopTest {
- 
+
     private static final double WIDTH = 800;
     private static final double PLANET_Y = 500;
- 
+
     private WordBank wordBank;
     private Planet planet;
- 
+
     @BeforeEach
     public void setUp() {
         wordBank = new WordBank();
         wordBank.loadBank("/words/test_words.txt");
         planet = new Planet(3);
     }
- 
+
     /** Builds a loop for level 1 on NORMAL with a fixed seed. */
     private GameLoop levelOne() {
         return new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, planet,
                 WIDTH, PLANET_Y, new Random(42));
     }
- 
+
     /** Types every letter of a word into the loop. */
     private void type(GameLoop loop, String word) {
         for (char c : word.toCharArray()) {
             loop.handleKey(c);
         }
     }
- 
+
     /** A new loop is playing with nothing on screen. */
     @Test
     public void startsPlayingAndEmpty() {
@@ -50,7 +52,7 @@ public class GameLoopTest {
         assertEquals(GameState.PLAYING, loop.getState());
         assertTrue(loop.getAsteroids().isEmpty());
     }
- 
+
     /** The first frame spawns one asteroid, then one per spawn interval. */
     @Test
     public void spawnsAsteroidsOverTime() {
@@ -60,7 +62,7 @@ public class GameLoopTest {
         loop.tick(new Level(1).getSpawnRate());
         assertEquals(2, loop.getAsteroids().size());
     }
- 
+
     /** Never more on screen than the level still needs. */
     @Test
     public void stopsSpawningAtRequiredCount() {
@@ -71,15 +73,16 @@ public class GameLoopTest {
         }
         assertTrue(loop.getAsteroids().size() <= new Level(1).getRequiredAsteroids());
     }
- 
+
     /** Asteroid speed uses the difficulty multiplier. */
     @Test
     public void speedUsesDifficulty() {
         GameLoop loop = new GameLoop(new Level(1), Difficulty.HARDCORE, wordBank, planet,
                 WIDTH, PLANET_Y, new Random(1));
-        assertEquals(40 * 1.5, loop.getAsteroidSpeed(), 0.001);
+        assertEquals(new Level(1).getBaseSpeed() * new Level(1).getDifficultyMultiplier(Difficulty.HARDCORE),
+                loop.getAsteroidSpeed(), 0.001);
     }
- 
+
     /** Asteroids fall each frame. */
     @Test
     public void asteroidsMoveDown() {
@@ -90,7 +93,7 @@ public class GameLoopTest {
         loop.tick(0.5);
         assertTrue(a.getY() > before);
     }
- 
+
     /** Typing a whole word destroys the asteroid and scores it. */
     @Test
     public void typingWordDestroysAsteroid() {
@@ -103,7 +106,7 @@ public class GameLoopTest {
         assertEquals(a.getSize().getPoints(), loop.getScore().getCurrentScore());
         assertNull(loop.getTarget());
     }
- 
+
     /** The first letter locks a target and wrong letters count as errors. */
     @Test
     public void firstLetterLocksTarget() {
@@ -116,7 +119,7 @@ public class GameLoopTest {
         assertEquals(1, loop.getScore().getErrorCount());
         assertSame(a, loop.getTarget());
     }
- 
+
     /** Upper case letters type the same as lower case. */
     @Test
     public void upperCaseCounts() {
@@ -126,7 +129,7 @@ public class GameLoopTest {
         type(loop, a.getWord().toUpperCase());
         assertEquals(1, loop.getScore().getAsteroidsDestroyed());
     }
- 
+
     /** An asteroid that reaches the planet removes shield. */
     @Test
     public void asteroidHitDamagesPlanet() {
@@ -140,7 +143,7 @@ public class GameLoopTest {
         }
         assertTrue(planet.getCurrentShield() < 3);
     }
- 
+
     /** The level is lost when the shield runs out. */
     @Test
     public void gameOverWhenShieldGone() {
@@ -151,7 +154,7 @@ public class GameLoopTest {
         assertEquals(GameState.GAME_OVER, loop.getState());
         assertTrue(planet.planetHealthZero());
     }
- 
+
     /** The level is won once enough asteroids are destroyed. */
     @Test
     public void levelClearedAfterRequiredAsteroids() {
@@ -166,7 +169,7 @@ public class GameLoopTest {
         assertEquals(GameState.LEVEL_CLEARED, loop.getState());
         assertEquals(required, loop.getScore().getAsteroidsDestroyed());
     }
- 
+
     /** Nothing moves while paused. */
     @Test
     public void pauseStopsTheLoop() {
@@ -181,7 +184,7 @@ public class GameLoopTest {
         loop.resume();
         assertEquals(GameState.PLAYING, loop.getState());
     }
- 
+
     /** Power-up keys do nothing without a charge. */
     @Test
     public void powerUpKeyWithoutChargeDoesNothing() {
@@ -191,7 +194,7 @@ public class GameLoopTest {
         assertEquals(1, loop.getAsteroids().size());
         assertEquals(0, loop.getScore().getErrorCount());
     }
- 
+
     /** Key 3 with a Mega Blast charge destroys and scores everything. */
     @Test
     public void megaBlastClearsScreen() {
@@ -205,7 +208,99 @@ public class GameLoopTest {
         assertEquals(onScreen, loop.getScore().getAsteroidsDestroyed());
         assertEquals(1, loop.getPowerUpsUsed());
     }
- 
+
+    /**
+     * A Random whose nextDouble() is always 0, so every spawned asteroid
+     * carries a power-up and they all spawn at the same x.
+     */
+    private static final class PowerUpRandom extends Random {
+        PowerUpRandom(long seed) {
+            super(seed);
+        }
+
+        @Override
+        public double nextDouble() {
+            return 0.0;
+        }
+    }
+
+    /**
+     * Returns the inventory the player should have after spending one charge
+     * of a power-up and then collecting the power-ups of the caught asteroids.
+     */
+    private static PowerUpInventory expectedAfter(PowerUpInventory before, PowerUp spent, List<Asteroid> caught) {
+        PowerUpInventory expected = new PowerUpInventory();
+        for (PowerUp p : PowerUp.values()) {
+            for (int i = 0; i < before.getCount(p); i++) {
+                expected.collect(p);
+            }
+        }
+        expected.use(spent);
+        for (Asteroid a : caught) {
+            expected.collect(a.getPowerUp());
+        }
+        return expected;
+    }
+
+    /** Asteroids wiped out by Mega Blast still give the player their power-ups. */
+    @Test
+    public void megaBlastCollectsPowerUps() {
+        GameLoop loop = new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, new Planet(50),
+                WIDTH, 100_000, new PowerUpRandom(3));
+        loop.tick(0.01);
+        loop.tick(new Level(1).getSpawnRate());
+        List<Asteroid> onScreen = new ArrayList<>(loop.getAsteroids());
+        assertTrue(onScreen.size() >= 2);
+        for (Asteroid a : onScreen) {
+            assertTrue(a.isPowerUp());
+        }
+        loop.getPowerUps().collect(PowerUp.MEGA_BLAST);
+        PowerUpInventory expected = expectedAfter(loop.getPowerUps(), PowerUp.MEGA_BLAST, onScreen);
+        assertTrue(loop.handleKey('3'));
+        assertTrue(loop.getAsteroids().isEmpty());
+
+        int collected = 0;
+        for (PowerUp p : PowerUp.values()) {
+            assertEquals(expected.getCount(p), loop.getPowerUps().getCount(p), p.name());
+            collected += loop.getPowerUps().getCount(p);
+        }
+        assertTrue(collected > 0);
+    }
+
+    /** Asteroids caught in a Grapeshot blast give the player their power-ups too. */
+    @Test
+    public void grapeshotCollectsPowerUps() {
+        GameLoop loop = new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, new Planet(50),
+                WIDTH, 100_000, new PowerUpRandom(5));
+        loop.tick(0.01);
+        loop.tick(new Level(1).getSpawnRate());
+        Asteroid center = loop.getAsteroids().get(0);
+        for (Asteroid a : loop.getAsteroids()) {
+            if (a.getY() > center.getY()) {
+                center = a;
+            }
+        }
+        List<Asteroid> caught = new ArrayList<>();
+        caught.add(center);
+        for (Asteroid a : loop.getAsteroids()) {
+            if (a != center && a.distanceTo(center.getX(), center.getY()) <= PowerUp.GRAPESHOT_RADIUS) {
+                caught.add(a);
+            }
+        }
+        assertTrue(caught.size() >= 2);
+        loop.getPowerUps().collect(PowerUp.GRAPESHOT);
+        PowerUpInventory expected = expectedAfter(loop.getPowerUps(), PowerUp.GRAPESHOT, caught);
+        assertTrue(loop.handleKey('2'));
+        type(loop, center.getWord());
+        for (Asteroid a : caught) {
+            assertFalse(loop.getAsteroids().contains(a));
+        }
+
+        for (PowerUp p : PowerUp.values()) {
+            assertEquals(expected.getCount(p), loop.getPowerUps().getCount(p), p.name());
+        }
+    }
+
     /** Key 1 with a Slow Time charge slows the asteroids. */
     @Test
     public void slowTimeSlowsAsteroids() {
@@ -217,27 +312,101 @@ public class GameLoopTest {
         double y = a.getY();
         loop.tick(1.0);
         double slowed = a.getY() - y;
-        assertEquals(40 * PowerUp.SLOW_TIME.getSpeedFactor(), slowed, 0.001);
+        assertEquals(new Level(1).getBaseSpeed() * PowerUp.SLOW_TIME.getSpeedFactor(), slowed, 0.001);
     }
- 
-    /** Grapeshot is refused on a normal level and its charge is kept. */
+
+    /** Grapeshot works on a normal level: using it arms it and spends a charge. */
     @Test
-    public void grapeshotRefusedOnNormalLevel() {
+    public void grapeshotArmsOnNormalLevel() {
         GameLoop loop = levelOne();
         loop.getPowerUps().collect(PowerUp.GRAPESHOT);
-        assertFalse(loop.activatePowerUp(2));
+        assertTrue(loop.activatePowerUp(2));
+        assertTrue(loop.isGrapeshotArmed());
+        assertEquals(0, loop.getPowerUps().getCount(PowerUp.GRAPESHOT));
+    }
+
+    /** A second Grapeshot is refused while one is armed, and its charge is kept. */
+    @Test
+    public void grapeshotNotSpentTwice() {
+        GameLoop loop = levelOne();
+        loop.getPowerUps().collect(PowerUp.GRAPESHOT);
+        loop.getPowerUps().collect(PowerUp.GRAPESHOT);
+        assertTrue(loop.handleKey('2'));
+        assertFalse(loop.handleKey('2'));
         assertEquals(1, loop.getPowerUps().getCount(PowerUp.GRAPESHOT));
     }
- 
-    /** Slow Time is refused on the boss level (FR 14). */
+
+    /**
+     * The next typed asteroid destroys every asteroid within the Grapeshot
+     * radius of it, and leaves the ones further away.
+     */
     @Test
-    public void slowTimeRefusedOnBossLevel() {
+    public void grapeshotDestroysAsteroidsNearTypedOne() {
+        GameLoop loop = new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, new Planet(50),
+                WIDTH, 100_000, new Random(1));
+        loop.tick(0.01);
+        // Spawn several asteroids, each one a little below the next
+        for (int i = 0; i < 8; i++) {
+            loop.tick(new Level(1).getSpawnRate());
+        }
+        assertTrue(loop.getAsteroids().size() >= 3);
+        Asteroid center = loop.getAsteroids().get(0);
+        for (Asteroid a : loop.getAsteroids()) {
+            if (a.getY() > center.getY()) {
+                center = a;
+            }
+        }
+        List<Asteroid> near = new ArrayList<>();
+        List<Asteroid> far = new ArrayList<>();
+        for (Asteroid a : loop.getAsteroids()) {
+            if (a == center) {
+                continue;
+            }
+            (a.distanceTo(center.getX(), center.getY()) <= PowerUp.GRAPESHOT_RADIUS ? near : far).add(a);
+        }
+        assertFalse(near.isEmpty());
+        loop.getPowerUps().collect(PowerUp.GRAPESHOT);
+        assertTrue(loop.handleKey('2'));
+        type(loop, center.getWord());
+
+        assertFalse(loop.isGrapeshotArmed());
+        assertEquals(1, loop.getGrapeshotBlasts());
+        assertFalse(loop.getAsteroids().contains(center));
+        for (Asteroid a : near) {
+            assertFalse(loop.getAsteroids().contains(a));
+        }
+        for (Asteroid a : far) {
+            assertTrue(loop.getAsteroids().contains(a));
+        }
+        assertEquals(1 + near.size(), loop.getScore().getAsteroidsDestroyed());
+    }
+
+    /** Slow Time works on the boss level before the boss fight starts. */
+    @Test
+    public void slowTimeWorksOnBossLevelBeforeFight() {
         GameLoop loop = bossLevel(Difficulty.NORMAL);
         loop.getPowerUps().collect(PowerUp.SLOW_TIME);
+        assertTrue(loop.handleKey('1'));
+        assertTrue(loop.getPowerUps().isSlowTimeActive());
+    }
+
+    /** Slow Time stops and is refused once the boss fight starts; the charge is kept. */
+    @Test
+    public void slowTimeRefusedDuringBossFight() {
+        GameLoop loop = bossLevel(Difficulty.NORMAL);
+        loop.getPowerUps().collect(PowerUp.SLOW_TIME);
+        loop.getPowerUps().collect(PowerUp.SLOW_TIME);
+        assertTrue(loop.handleKey('1'));
+        for (int i = 0; i < 30; i++) {
+            loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
+        }
+        loop.tick(0.01);
+        assertTrue(loop.isBossFightActive());
+        assertFalse(loop.getPowerUps().isSlowTimeActive());
         assertFalse(loop.handleKey('1'));
         assertEquals(1, loop.getPowerUps().getCount(PowerUp.SLOW_TIME));
     }
- 
+
     /** Slow Time wears off and asteroids return to full speed. */
     @Test
     public void slowTimeWearsOff() {
@@ -249,34 +418,56 @@ public class GameLoopTest {
         loop.tick(PowerUp.SLOW_TIME.getDurationSeconds() + 0.1);
         double y = a.getY();
         loop.tick(1.0);
-        assertEquals(40, a.getY() - y, 0.001);
+        assertEquals(new Level(1).getBaseSpeed(), a.getY() - y, 0.001);
     }
- 
-    /** Grapeshot on the boss level sends asteroids near the planet to the boss. */
+
+    /** During the boss fight, Grapeshot sends the asteroids it catches at the boss. */
     @Test
-    public void grapeshotRedirectsNearbyAsteroids() {
-        GameLoop loop = bossLevel(Difficulty.NORMAL);
-        loop.tick(0.01);
-        // Let the first asteroid fall close to the planet
-        for (int i = 0; i < 50; i++) {
-            loop.tick(0.1);
+    public void grapeshotRedirectsNearbyAsteroidsInBossFight() {
+        WordBank fullBank = new WordBank();
+        fullBank.loadBank("/words/words.txt");
+        planet = new Planet(50);
+        GameLoop loop = new GameLoop(new Level(5), Difficulty.NORMAL, fullBank, planet,
+                WIDTH, 100_000, new Random(7));
+        for (int i = 0; i < 30; i++) {
+            loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
         }
+        loop.tick(0.01);
+        assertTrue(loop.isBossFightActive());
+        for (int i = 0; i < 5; i++) {
+            loop.tick(new Level(5).getSpawnRate());
+        }
+        Asteroid center = loop.getAsteroids().get(0);
+        List<Asteroid> near = new ArrayList<>();
+        for (Asteroid a : loop.getAsteroids()) {
+            if (a != center && a.distanceTo(center.getX(), center.getY()) <= PowerUp.GRAPESHOT_RADIUS) {
+                near.add(a);
+            }
+        }
+        assertFalse(near.isEmpty());
         loop.getPowerUps().collect(PowerUp.GRAPESHOT);
         assertTrue(loop.handleKey('2'));
-        boolean anyRedirected = false;
-        for (Asteroid a : loop.getAsteroids()) {
-            anyRedirected |= a.isRedirected();
+        // Lock onto the centre asteroid even if another starts with the same letter
+        while (loop.getTarget() != center) {
+            loop.handleKey(center.getWord().charAt(0));
+            if (loop.getTarget() != null && loop.getTarget() != center) {
+                type(loop, loop.getTarget().getWord().substring(loop.getTarget().getTypedCount()));
+            }
         }
-        assertTrue(anyRedirected);
+        type(loop, center.getWord().substring(center.getTypedCount()));
+        assertTrue(center.isRedirected());
+        for (Asteroid a : near) {
+            assertTrue(a.isRedirected() || !loop.getAsteroids().contains(a));
+        }
     }
- 
+
     /** Only the boss level has a boss. */
     @Test
     public void normalLevelHasNoBoss() {
         assertNull(levelOne().getBoss());
         assertNotNull(bossLevel(Difficulty.NORMAL).getBoss());
     }
- 
+
     /** The tutorial always spawns the tutorial word. */
     @Test
     public void tutorialUsesTutorialWord() {
@@ -285,7 +476,7 @@ public class GameLoopTest {
         loop.tick(0.01);
         assertEquals(Level.TUTORIAL_WORD, loop.getAsteroids().get(0).getWord());
     }
- 
+
     /** The tutorial cannot be lost: the planet takes no damage (FR 51). */
     @Test
     public void tutorialPlanetTakesNoDamage() {
@@ -297,7 +488,7 @@ public class GameLoopTest {
         assertEquals(3, planet.getCurrentShield());
         assertEquals(GameState.PLAYING, loop.getState());
     }
- 
+
     /** Key 0 pauses and resumes (FR 23). */
     @Test
     public void zeroKeyTogglesPause() {
@@ -307,7 +498,7 @@ public class GameLoopTest {
         assertTrue(loop.handleKey('0'));
         assertEquals(GameState.PLAYING, loop.getState());
     }
- 
+
     /** Destroying asteroids speeds the level up, up to a cap (FR 4). */
     @Test
     public void levelSpeedsUpAsAsteroidsAreDestroyed() {
@@ -324,7 +515,7 @@ public class GameLoopTest {
         }
         assertEquals(1.0 + GameLoop.MAX_RAMP, loop.getRampMultiplier(), 0.0001);
     }
- 
+
     /** Builds a loop for the boss level with the full word list and a big shield. */
     private GameLoop bossLevel(Difficulty difficulty) {
         WordBank fullBank = new WordBank();
@@ -333,15 +524,17 @@ public class GameLoopTest {
         return new GameLoop(new Level(5), difficulty, fullBank, planet,
                 WIDTH, PLANET_Y, new Random(7));
     }
- 
+
     /** Boss health depends on difficulty (FR 122). */
     @Test
     public void bossHealthByDifficulty() {
-        assertEquals(50, bossLevel(Difficulty.NORMAL).getBoss().getMaxHealth());
-        assertEquals(75, bossLevel(Difficulty.MEDIUM).getBoss().getMaxHealth());
-        assertEquals(100, bossLevel(Difficulty.HARDCORE).getBoss().getMaxHealth());
+        for (Difficulty d : Difficulty.values()) {
+            assertEquals((int) Boss.HEALTH_BY_DIFFICULTY.get(d), bossLevel(d).getBoss().getMaxHealth());
+        }
+        assertTrue(bossLevel(Difficulty.HARDCORE).getBoss().getMaxHealth()
+                > bossLevel(Difficulty.NORMAL).getBoss().getMaxHealth());
     }
- 
+
     /** Reaching the threshold on a boss level starts the fight instead of clearing it (FR 8). */
     @Test
     public void thresholdStartsBossFight() {
@@ -353,7 +546,7 @@ public class GameLoopTest {
         assertTrue(loop.isBossFightActive());
         assertEquals(GameState.PLAYING, loop.getState());
     }
- 
+
     /** During the boss fight a typed asteroid flies to the boss and hurts it (FR 14). */
     @Test
     public void typedAsteroidDamagesBoss() {
@@ -369,10 +562,10 @@ public class GameLoopTest {
         for (int i = 0; i < 100 && loop.getAsteroids().contains(a); i++) {
             loop.tick(0.05);
         }
-        assertEquals(50 - a.getWord().length(), loop.getBoss().getCurrentHealth());
+        assertEquals(loop.getBoss().getMaxHealth() - a.getWord().length(), loop.getBoss().getCurrentHealth());
     }
- 
-    /** The boss hits the planet every 8 seconds (FR 123). */
+
+    /** The boss hits the planet once per attack interval (FR 123). */
     @Test
     public void bossAttacksPlanet() {
         WordBank fullBank = new WordBank();
@@ -386,14 +579,15 @@ public class GameLoopTest {
         }
         loop.tick(0.01);
         assertTrue(loop.isBossFightActive());
-        for (int i = 0; i < 78; i++) {
+        int ticks = (int) Math.round((Boss.DEFAULT_ATTACK_INTERVAL_SECONDS - 0.2) / 0.1);
+        for (int i = 0; i < ticks; i++) {
             loop.tick(0.1);
         }
         assertEquals(50, planet.getCurrentShield());
         loop.tick(0.3);
         assertEquals(50 - loop.getBoss().getAttackDamage(), planet.getCurrentShield());
     }
- 
+
     /** Beating the boss clears the level (FR 124). */
     @Test
     public void beatingBossClearsLevel() {
@@ -410,7 +604,7 @@ public class GameLoopTest {
         assertEquals(GameState.LEVEL_CLEARED, loop.getState());
         assertTrue(loop.isBossDefeated());
     }
- 
+
     /** Restart clears the screen and score and refills the shield. */
     @Test
     public void restartResetsEverything() {
@@ -424,7 +618,7 @@ public class GameLoopTest {
         assertEquals(3, planet.getCurrentShield());
         assertEquals(GameState.PLAYING, loop.getState());
     }
- 
+
     /** Spawned asteroids stay inside the screen margins. */
     @Test
     public void spawnsInsideScreen() {
@@ -436,5 +630,297 @@ public class GameLoopTest {
             assertTrue(a.getX() >= GameLoop.SPAWN_MARGIN);
             assertTrue(a.getX() <= WIDTH - GameLoop.SPAWN_MARGIN);
         }
+    }
+
+    /** Builds a level loop whose planet is far away, so nothing ever crashes. */
+    private GameLoop farPlanet(int levelNumber) {
+        return new GameLoop(new Level(levelNumber), Difficulty.NORMAL, wordBank, new Planet(5),
+                WIDTH, 1_000_000, new Random(5));
+    }
+
+    /** No more asteroids fall at once than the level's cap. */
+    @Test
+    public void spawningStopsAtOnScreenCap() {
+        GameLoop loop = farPlanet(1);
+        int cap = new Level(1).getMaxOnScreen();
+        for (int i = 0; i < 200; i++) {
+            loop.tick(0.5);
+            assertTrue(loop.getFallingCount() <= cap);
+        }
+        assertEquals(cap, loop.getFallingCount());
+    }
+
+    /** When room opens up on screen, spawning carries on. */
+    @Test
+    public void spawningResumesWhenThereIsRoom() {
+        GameLoop loop = farPlanet(1);
+        for (int i = 0; i < 200; i++) {
+            loop.tick(0.5);
+        }
+        loop.getPowerUps().collect(PowerUp.MEGA_BLAST);
+        assertTrue(loop.handleKey('3'));
+        assertEquals(0, loop.getFallingCount());
+        // A spawn that was waiting for room comes in on the next frame
+        loop.tick(0.01);
+        assertEquals(1, loop.getFallingCount());
+    }
+
+    /** A nearly full screen gives a free Mega Blast to a player who has none. */
+    @Test
+    public void pityMegaBlastWhenScreenNearlyFull() {
+        GameLoop loop = farPlanet(1);
+        for (int i = 0; i < 200 && loop.getPityAwards() == 0; i++) {
+            loop.tick(0.5);
+        }
+        assertEquals(1, loop.getPityAwards());
+        assertEquals(1, loop.getPowerUps().getCount(PowerUp.MEGA_BLAST));
+        assertTrue(loop.getFallingCount() >= loop.getPityThreshold());
+    }
+
+    /** The free Mega Blast has a cooldown, so it cannot chain. */
+    @Test
+    public void pityMegaBlastHasCooldown() {
+        GameLoop loop = farPlanet(1);
+        double t = 0;
+        while (loop.getPityAwards() == 0) {
+            loop.tick(0.5);
+            t += 0.5;
+        }
+        double firstAward = t;
+        assertTrue(loop.handleKey('3'));
+        // Refill the screen well inside the cooldown: no second award yet
+        while (t - firstAward < GameLoop.PITY_COOLDOWN_SECONDS - 1) {
+            loop.tick(0.5);
+            t += 0.5;
+            if (loop.getFallingCount() >= loop.getPityThreshold()) {
+                assertEquals(1, loop.getPityAwards());
+            }
+        }
+        // After the cooldown, a full screen earns another one
+        for (int i = 0; i < 200 && loop.getPityAwards() == 1; i++) {
+            loop.tick(0.5);
+        }
+        assertEquals(2, loop.getPityAwards());
+    }
+
+    /** No free Mega Blast while the player still holds one. */
+    @Test
+    public void noPityMegaBlastWhenPlayerHasOne() {
+        GameLoop loop = farPlanet(1);
+        loop.getPowerUps().collect(PowerUp.MEGA_BLAST);
+        for (int i = 0; i < 200; i++) {
+            loop.tick(0.5);
+        }
+        assertEquals(0, loop.getPityAwards());
+        assertEquals(1, loop.getPowerUps().getCount(PowerUp.MEGA_BLAST));
+    }
+
+    /** The tutorial cannot be lost, so it never needs a free Mega Blast. */
+    @Test
+    public void noPityMegaBlastInTutorial() {
+        GameLoop loop = farPlanet(0);
+        for (int i = 0; i < 200; i++) {
+            loop.tick(0.5);
+        }
+        assertEquals(0, loop.getPityAwards());
+    }
+
+    /** Asteroids are the player's ammunition in the boss fight, so they come faster. */
+    @Test
+    public void bossFightSpawnsFaster() {
+        GameLoop loop = bossLevel(Difficulty.NORMAL);
+        double before = loop.getCurrentSpawnInterval();
+        for (int i = 0; i < 30; i++) {
+            loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
+        }
+        loop.tick(0.01);
+        assertTrue(loop.isBossFightActive());
+        double ramped = new Level(5).getSpawnRate() / loop.getRampMultiplier();
+        assertEquals(ramped * GameLoop.BOSS_FIGHT_SPAWN_FACTOR, loop.getCurrentSpawnInterval(), 0.0001);
+        assertTrue(loop.getCurrentSpawnInterval() < before);
+    }
+
+    /** Hardcore fills the screen up to its minimum at once; Easy spawns one at a time. */
+    @Test
+    public void hardcoreKeepsMinimumOnScreen() {
+        GameLoop easy = new GameLoop(new Level(1), Difficulty.NORMAL, wordBank, new Planet(5),
+                800, 500, new Random(1));
+        GameLoop hard = new GameLoop(new Level(1), Difficulty.HARDCORE, wordBank, new Planet(5),
+                800, 500, new Random(1));
+        easy.tick(0.01);
+        hard.tick(0.01);
+        assertEquals(1, easy.getFallingCount());
+        assertEquals(new Level(1).getMinOnScreen(Difficulty.HARDCORE), hard.getFallingCount());
+    }
+
+    /** The free Mega Blast never triggers just because the minimum is on screen. */
+    @Test
+    public void pityThresholdIsAboveMinimum() {
+        GameLoop normal = new GameLoop(new Level(1), Difficulty.MEDIUM, wordBank, new Planet(5),
+                800, 500, new Random(1));
+        assertTrue(normal.getPityThreshold() > new Level(1).getMinOnScreen(Difficulty.MEDIUM));
+        normal.tick(0.01);
+        assertEquals(0, normal.getPityAwards());
+    }
+
+    /** The loop uses the difficulty's on-screen cap. */
+    @Test
+    public void hardcoreAllowsOneMoreOnScreen() {
+        GameLoop hard = new GameLoop(new Level(2), Difficulty.HARDCORE, wordBank, new Planet(5),
+                800, 500, new Random(1));
+        assertEquals(new Level(2).getMaxOnScreen() + 1, hard.getMaxOnScreen());
+        for (int i = 0; i < 200; i++) {
+            hard.tick(0.05);
+        }
+        assertTrue(hard.getFallingCount() <= hard.getMaxOnScreen());
+    }
+
+    /** In the boss fight new asteroids fall faster, on every difficulty. */
+    @Test
+    public void bossFightAsteroidsFallFaster() {
+        for (Difficulty d : Difficulty.values()) {
+            GameLoop loop = bossLevel(d);
+            for (int i = 0; i < 30; i++) {
+                loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
+            }
+            double normalSpeed = loop.getAsteroidSpeed() * loop.getRampMultiplier();
+            assertEquals(normalSpeed, loop.getCurrentAsteroidSpeed(), 0.0001, d.name());
+            loop.tick(0.01);
+            assertTrue(loop.isBossFightActive());
+            assertEquals(normalSpeed * GameLoop.BOSS_FIGHT_SPEED_FACTOR, loop.getCurrentAsteroidSpeed(), 0.0001, d.name());
+        }
+    }
+
+    /** A Random that never rolls a power-up, so only the guarantee can give one. */
+    private static final class NoLuckRandom extends Random {
+        NoLuckRandom(long seed) {
+            super(seed);
+        }
+
+        @Override
+        public double nextDouble() {
+            return 0.999;
+        }
+    }
+
+    /** Even with no lucky rolls, a power-up appears by the middle of the level. */
+    @Test
+    public void everyLevelGetsAtLeastOnePowerUp() {
+        for (int lvl = 1; lvl <= 3; lvl++) {
+            GameLoop loop = new GameLoop(new Level(lvl), Difficulty.NORMAL, wordBank, new Planet(50),
+                    WIDTH, 100_000, new NoLuckRandom(lvl));
+            java.util.Set<Asteroid> seen = new java.util.HashSet<>();
+            boolean sawPowerUp = false;
+            for (int step = 0; step < 5000 && loop.getState() == GameState.PLAYING && !sawPowerUp; step++) {
+                loop.tick(0.1);
+                for (Asteroid a : loop.getAsteroids()) {
+                    seen.add(a);
+                    sawPowerUp |= a.isPowerUp();
+                }
+                Asteroid target = loop.getTarget();
+                if (target == null && !loop.getAsteroids().isEmpty()) {
+                    loop.handleKey(loop.getAsteroids().get(0).getWord().charAt(0));
+                } else if (target != null) {
+                    loop.handleKey(target.getWord().charAt(target.getTypedCount()));
+                }
+            }
+            assertTrue(sawPowerUp, "Level " + lvl + " should get a power-up");
+            int due = (int) Math.ceil(new Level(lvl).getRequiredAsteroids() * GameLoop.GUARANTEED_POWER_UP_POINT);
+            assertTrue(seen.size() <= due, "Level " + lvl + " power-up came too late");
+        }
+    }
+
+    /** The tutorial gets no forced power-up. */
+    @Test
+    public void tutorialHasNoForcedPowerUp() {
+        GameLoop loop = new GameLoop(new Level(0), Difficulty.NORMAL, wordBank, new Planet(50),
+                WIDTH, 100_000, new NoLuckRandom(1));
+        for (int step = 0; step < 2000 && loop.getState() == GameState.PLAYING; step++) {
+            loop.tick(0.1);
+            for (Asteroid a : loop.getAsteroids()) {
+                assertFalse(a.isPowerUp());
+            }
+            Asteroid target = loop.getTarget();
+            if (target == null && !loop.getAsteroids().isEmpty()) {
+                loop.handleKey(loop.getAsteroids().get(0).getWord().charAt(0));
+            } else if (target != null) {
+                loop.handleKey(target.getWord().charAt(target.getTypedCount()));
+            }
+        }
+    }
+
+    /** Hardcore never gives a free Mega Blast, even with a full screen. */
+    @Test
+    public void noPityMegaBlastOnHardcore() {
+        GameLoop loop = new GameLoop(new Level(1), Difficulty.HARDCORE, wordBank, new Planet(5),
+                WIDTH, 1_000_000, new Random(5));
+        boolean screenFilled = false;
+        for (int i = 0; i < 200; i++) {
+            loop.tick(0.5);
+            screenFilled |= loop.getFallingCount() >= loop.getPityThreshold();
+        }
+        assertTrue(screenFilled);
+        assertEquals(0, loop.getPityAwards());
+    }
+
+    /** Grapeshot records where it went off, so the UI can draw the blast. */
+    @Test
+    public void grapeshotRecordsBlastPosition() {
+        GameLoop loop = levelOne();
+        loop.tick(0.01);
+        Asteroid a = loop.getAsteroids().get(0);
+        loop.getPowerUps().collect(PowerUp.GRAPESHOT);
+        assertTrue(loop.handleKey('2'));
+        double x = a.getX();
+        double y = a.getY();
+        type(loop, a.getWord());
+        assertEquals(1, loop.getGrapeshotBlasts());
+        assertEquals(x, loop.getLastBlastX(), 0.0001);
+        assertEquals(y, loop.getLastBlastY(), 0.0001);
+    }
+
+    /** NONE and null can never be used; Slow Time switches off in the boss fight. */
+    @Test
+    public void canUsePowerUpRules() {
+        GameLoop loop = bossLevel(Difficulty.NORMAL);
+        assertFalse(loop.canUsePowerUp(null));
+        assertFalse(loop.canUsePowerUp(PowerUp.NONE));
+        assertTrue(loop.canUsePowerUp(PowerUp.SLOW_TIME));
+        for (int i = 0; i < 30; i++) {
+            loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
+        }
+        loop.tick(0.01);
+        assertTrue(loop.isBossFightActive());
+        assertFalse(loop.canUsePowerUp(PowerUp.SLOW_TIME));
+        assertTrue(loop.canUsePowerUp(PowerUp.GRAPESHOT));
+        assertTrue(loop.canUsePowerUp(PowerUp.MEGA_BLAST));
+    }
+
+    /** Mega Blast clears falling asteroids but leaves the ones already flying at the boss. */
+    @Test
+    public void megaBlastSparesAsteroidsFlyingAtBoss() {
+        WordBank fullBank = new WordBank();
+        fullBank.loadBank("/words/words.txt");
+        GameLoop loop = new GameLoop(new Level(5), Difficulty.NORMAL, fullBank, new Planet(50),
+                WIDTH, 1_000_000, new Random(7));
+        for (int i = 0; i < 30; i++) {
+            loop.getScore().addDestroyedAsteroid(AsteroidSize.SMALL);
+        }
+        loop.tick(0.01);
+        assertTrue(loop.isBossFightActive());
+        for (int i = 0; i < 3; i++) {
+            loop.tick(loop.getCurrentSpawnInterval());
+        }
+        assertTrue(loop.getFallingCount() >= 2);
+        // Lock onto any asteroid and finish its word, so it flies at the boss
+        Asteroid first = loop.getAsteroids().get(0);
+        loop.handleKey(first.getWord().charAt(0));
+        Asteroid flying = loop.getTarget();
+        type(loop, flying.getWord().substring(flying.getTypedCount()));
+        assertTrue(flying.isRedirected());
+        loop.getPowerUps().collect(PowerUp.MEGA_BLAST);
+        assertTrue(loop.handleKey('3'));
+        assertEquals(0, loop.getFallingCount());
+        assertTrue(loop.getAsteroids().contains(flying));
     }
 }

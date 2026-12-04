@@ -25,7 +25,7 @@ public class Credentials {
 
     /** The play time limit, in minutes */
     private int playTimeLimitMinutes;
-    
+
     /** How often the play time limit starts over */
     public enum LimitPeriod {
         /** The limit starts over every day */
@@ -149,7 +149,7 @@ public class Credentials {
         }
         this.playTimeLimitMinutes = minutes;
     }
-    
+
     /**
      * Gets whether the play time limit is daily or weekly.
      *

@@ -10,7 +10,7 @@ import javafx.application.Application;
  *
  * <p>Parts of this file were generated with Claude (Anthropic).</p>
  *
- * @author whoever
+ * @author Ettore Woods
  */
 public class Launcher {
 

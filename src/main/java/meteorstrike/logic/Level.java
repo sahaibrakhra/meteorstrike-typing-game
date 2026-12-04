@@ -1,6 +1,5 @@
 package meteorstrike.logic;
 
-
 /**
  * Holds settings for one level which are speed, spawn rate, asteroids to clear,
  * word tier and whether it has a boss. Level 0 will represent the tutorial.
@@ -12,18 +11,43 @@ public class Level {
     public static final int MAX_LEVEL = 5;
     public static final String TUTORIAL_WORD = "asteroid";
 
-    // Level settings for levels 0 to 5. Each index corresponds to a level number. (still placeholders and need testing)
-    private static final double[] SPEEDS = {30, 40, 50, 60, 70, 80};
-    private static final double[] SPAWN_RATES = {1.5, 1.2, 1.0, 0.8, 0.6, 0.5};
+    // Level settings for levels 0 to 5. Each index corresponds to a level number.
+    // Tuned for a play field about 410 px tall. Spawn gaps grow with word length so the
+    // typing speed needed stays reachable. Difficulty does not change fall speed; it keeps
+    // more asteroids on screen at once and makes power-ups rarer (see the tables below).
+
+    /** Fall speed in pixels per second on Easy (Difficulty.NORMAL), before difficulty and ramp. */
+    private static final double[] SPEEDS = {25, 25, 30, 33, 36, 38};
+
+    /** Seconds between new asteroids at the start of the level. */
+    private static final double[] SPAWN_RATES = {4.0, 4.0, 4.2, 5.0, 6.5, 6.5};
+
+    /** Most falling asteroids allowed on screen at once; new ones wait until there is room. */
+    private static final int[] MAX_ON_SCREEN = {2, 3, 3, 4, 4, 4};
+
+    /**
+     * Fewest falling asteroids kept on screen on each difficulty (Easy, Normal,
+     * Hardcore). When a fast typist clears the screen, new asteroids appear at
+     * once instead of one at a time, so power-ups are not the only way to stay busy.
+     */
+    private static final int[] MIN_ON_SCREEN_BY_DIFFICULTY = {0, 2, 3};
+
+    /** Chance (0 to 1) that a new asteroid carries a power-up on Easy, Normal and Hardcore. */
+    private static final double[] POWER_UP_CHANCE_BY_DIFFICULTY = {0.10, 0.06, 0.04};
+
+    /** Extra falling asteroids allowed on screen at once on Hardcore. */
+    private static final int HARDCORE_EXTRA_ON_SCREEN = 1;
+
     private static final int[] REQUIRED_ASTEROIDS = {5, 10, 15, 20, 25, 30};
     private static final int[] WORD_TIERS = {0, 1, 2, 3, 4, 4};
 
-    private int levelNumber;
-    private double baseSpeed;
-    private double spawnRate;
-    private int requiredAsteroids;
-    private boolean hasBoss;
-    private int wordTier;
+    private final int levelNumber;
+    private final double baseSpeed;
+    private final double spawnRate;
+    private final int requiredAsteroids;
+    private final boolean hasBoss;
+    private final int wordTier;
+    private final int maxOnScreen;
 
     /**
      * Creates a level with the settings for the given level number.
@@ -40,11 +64,15 @@ public class Level {
         this.spawnRate = SPAWN_RATES[num];
         this.requiredAsteroids = REQUIRED_ASTEROIDS[num];
         this.wordTier = WORD_TIERS[num];
+        this.maxOnScreen = MAX_ON_SCREEN[num];
         this.hasBoss = num == MAX_LEVEL;
     }
 
     /**
-     * Returns the speed multiplier for the given difficulty.
+     * Returns the speed multiplier for the given difficulty. Every difficulty
+     * falls at the same speed: harder ones keep more asteroids on screen
+     * instead, so the screen is busier without asking young players to type
+     * much faster.
      *
      * @param difficulty the player's chosen difficulty
      * @return the multiplier to apply to asteroid speed
@@ -52,14 +80,64 @@ public class Level {
     public double getDifficultyMultiplier(Difficulty difficulty) {
         switch (difficulty) {
             case NORMAL:
-                return 1.0;
             case MEDIUM:
-                return 1.25;
             case HARDCORE:
-                return 1.5;
+                return 1.0;
             default:
                 throw new IllegalArgumentException("Unknown difficulty: " + difficulty);
         }
+    }
+
+    /**
+     * Returns the most falling asteroids allowed on screen at once on the
+     * given difficulty. Hardcore allows more so fast typists stay busy.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return the on-screen cap for this level and difficulty
+     */
+    public int getMaxOnScreen(Difficulty difficulty) {
+        requireDifficulty(difficulty);
+        return difficulty == Difficulty.HARDCORE ? maxOnScreen + HARDCORE_EXTRA_ON_SCREEN : maxOnScreen;
+    }
+
+    /**
+     * Returns the fewest falling asteroids kept on screen on the given
+     * difficulty, never more than the on-screen cap. The tutorial keeps none.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return the minimum number of falling asteroids
+     */
+    public int getMinOnScreen(Difficulty difficulty) {
+        int cap = getMaxOnScreen(difficulty);
+        if (isTutorial()) {
+            return 0;
+        }
+        return Math.min(cap, MIN_ON_SCREEN_BY_DIFFICULTY[difficulty.ordinal()]);
+    }
+
+    /**
+     * Returns the chance that a new asteroid carries a power-up on the given
+     * difficulty. The tutorial uses the Easy chance.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return a chance from 0 to 1
+     */
+    public double getPowerUpChance(Difficulty difficulty) {
+        requireDifficulty(difficulty);
+        return isTutorial() ? POWER_UP_CHANCE_BY_DIFFICULTY[0]
+                : POWER_UP_CHANCE_BY_DIFFICULTY[difficulty.ordinal()];
+    }
+
+    /**
+     * Returns whether a free Mega Blast is given when the screen is nearly
+     * full. Hardcore gives none.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return true unless the difficulty is Hardcore
+     */
+    public boolean givesPityMegaBlast(Difficulty difficulty) {
+        requireDifficulty(difficulty);
+        return difficulty != Difficulty.HARDCORE;
     }
 
     /**
@@ -123,5 +201,26 @@ public class Level {
      */
     public int getWordTier() {
         return wordTier;
+    }
+
+    /**
+     * Returns the most falling asteroids allowed on screen at once.
+     *
+     * @return the on-screen cap for this level
+     */
+    public int getMaxOnScreen() {
+        return maxOnScreen;
+    }
+
+    /**
+     * Rejects a missing difficulty.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @throws IllegalArgumentException if difficulty is null
+     */
+    private static void requireDifficulty(Difficulty difficulty) {
+        if (difficulty == null) {
+            throw new IllegalArgumentException("Unknown difficulty: null");
+        }
     }
 }

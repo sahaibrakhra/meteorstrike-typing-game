@@ -8,7 +8,10 @@ import java.util.List;
  * The class manages player accounts: logging in, creating accounts,
  * saving progress, and changing login details. It also handles the
  * parent-only actions, which only work after the parental password has
- * been entered, and only on accounts that have parental controls on.
+ * been entered. Once a parental password exists, a parent can see and
+ * manage every account on this computer, and only a parent can create new
+ * accounts. Players still only need a parent to change their own login
+ * details if their account has parental controls ticked.
  *
  * issue #5
  * @author Rayan Ghazal
@@ -326,9 +329,10 @@ public class AccountManager {
     }
 
     /**
-     * Gets every account that has parental controls on. Parent only.
+     * Gets every account on this computer. Once parental controls are on,
+     * they cover all accounts, so a parent sees every one. Parent only.
      *
-     * @return the controlled accounts, in alphabetical order by username
+     * @return all accounts, in alphabetical order by username
      * @throws IllegalStateException if a parent is not logged in
      */
     public List<Account> getAllAccounts() {
@@ -336,7 +340,7 @@ public class AccountManager {
         List<Account> accounts = new ArrayList<>();
         for (String username : dataRepo.getAllUsernames()) {
             Account account = loadAccountSafely(username);
-            if (account != null && account.getCredentials().isParentalEnabled()) {
+            if (account != null) {
                 accounts.add(account);
             }
         }
@@ -409,6 +413,19 @@ public class AccountManager {
     }
 
     /**
+     * Checks if parental controls cover an account. Once a parental
+     * password has been set, they cover every account on this computer.
+     * Before that, only an account with its own parental controls ticked
+     * counts.
+     *
+     * @param account the account to check
+     * @return true if parental controls apply to the account
+     */
+    private boolean isControlled(Account account) {
+        return settings.isParentalPasswordSet() || account.getCredentials().isParentalEnabled();
+    }
+
+    /**
      * Stops a parent-only action if a parent is not logged in.
      *
      * @throws IllegalStateException if a parent is not logged in
@@ -454,9 +471,9 @@ public class AccountManager {
         if (account == null) {
             throw new IllegalArgumentException("No account named " + username);
         }
-        if (!account.getCredentials().isParentalEnabled()) {
+        if (!isControlled(account)) {
             throw new IllegalArgumentException(username + " does not have parental controls on");
         }
         return account;
     }
-}
+}

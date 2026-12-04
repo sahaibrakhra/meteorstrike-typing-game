@@ -35,8 +35,8 @@ public class WordBankTest {
     @Test
     public void returnsWordFromTierWithMultipleWords() {
         bank.loadBank("/words/test_words.txt");
-        String word = bank.getRandomWord(1);    
-        assertTrue(word.equals("cat") || word.equals("sun"));   
+        String word = bank.getRandomWord(1);
+        assertTrue(word.equals("cat") || word.equals("sun"));
     }
 
     /** Blank lines in the file are skipped without errors. */

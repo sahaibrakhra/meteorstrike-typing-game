@@ -183,4 +183,15 @@ public class BossTest {
         assertEquals(Boss.DEFAULT_ATTACK_INTERVAL_SECONDS,
                 boss.getAttackCooldownRemaining(), 0.001);
     }
+
+    /** The tuned boss numbers: health per difficulty, attack timer and damage. */
+    @Test
+    public void tunedBossSettings() {
+        assertEquals(40, Boss.getStartingHealthFor(Difficulty.NORMAL));
+        assertEquals(55, Boss.getStartingHealthFor(Difficulty.MEDIUM));
+        assertEquals(70, Boss.getStartingHealthFor(Difficulty.HARDCORE));
+        Boss b = new Boss(Difficulty.NORMAL, 0, 0);
+        assertEquals(12.0, b.getAttackCooldownRemaining(), 0.0001);
+        assertEquals(1, b.getAttackDamage());
+    }
 }

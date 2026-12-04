@@ -12,7 +12,6 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
-import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
@@ -42,23 +41,17 @@ final class TutorialAnims {
     }
 
     // ---------- helpers ----------
+    /** A falling word in the tutorial, drawn the same way as in the game. */
     private static final class Chip {
         final StackPane node;
-        final Text done = new Text(), rest = new Text();
+        final AsteroidSprite sprite;
         final String word;
         Chip(String w) {
             word = w;
-            Font f = Font.font("Monospaced", FontWeight.BOLD, 28);
-            done.setFont(f);
-            rest.setFont(f);
-            done.setFill(Color.web(Ui.RED));
-            rest.setFill(Color.web(Ui.BLACK));
-            rest.setText(w);
-            node = new StackPane(new TextFlow(done, rest));
-            node.setStyle("-fx-background-color:" + Ui.YELLOW + ";-fx-border-color:" + Ui.BLACK
-                    + ";-fx-border-width:3;-fx-background-radius:30;-fx-border-radius:30;-fx-padding:6 20;");
+            sprite = new AsteroidSprite(w, 28, w.length());
+            node = sprite.node;
         }
-        void set(int n) { done.setText(word.substring(0, n)); rest.setText(word.substring(n)); }
+        void set(int n) { sprite.setTyped(word, n); }
     }
 
     private static Anim base() {

@@ -17,14 +17,11 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
-import javafx.scene.shape.Line;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Shear;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -195,25 +192,6 @@ public final class Ui {
         f.setPromptText(prompt);
         styleField(f);
         return f;
-    }
-
-    /** Crossed grey box = image / mascot placeholder. */
-    public static StackPane placeholder(String text, double w, double h) {
-        Rectangle r = new Rectangle(w, h);
-        r.setFill(Color.web("#E4E4E4"));
-        r.setStroke(Color.web(BLACK));
-        r.setStrokeWidth(3);
-        r.getStrokeDashArray().addAll(10.0, 7.0);
-        Line a = new Line(0, 0, w, h);
-        Line b = new Line(0, h, w, 0);
-        a.setStroke(Color.web("#999999"));
-        b.setStroke(Color.web("#999999"));
-        Label l = lbl(text, 13, BLACK, true);
-        l.setStyle(l.getStyle() + "-fx-background-color:#E4E4E4;-fx-padding:2 8;");
-        StackPane s = new StackPane(r, a, b, l);
-        s.setMaxSize(w, h);
-        s.setMinSize(w, h);
-        return s;
     }
 
     public static HBox footer(String hints) {

@@ -461,7 +461,7 @@ final class Screens {
             "If an asteroid reaches the planet, the shield takes damage. The bar at the bottom of the screen turns from green to yellow to red as the shield drops. Lose it all and the level is over.",
             "Destroy enough asteroids to clear a level and unlock the next planet. There are " + Level.MAX_LEVEL + " planets with harder words and faster asteroids, and a boss waits on the last one. Pick Easy, Normal or Hardcore before you start.",
             "New here? Press Create Account on the login screen, then log in with your username and password. Your progress and statistics are saved to your account.",
-            "Type a coloured asteroid to earn its power-up. Press 1 for Slow Time, 3 for Mega Blast (destroys every asteroid on screen), and on the boss planet 2 for Grapeshot, which throws nearby asteroids back at the boss."};
+            "Type a coloured asteroid to earn its power-up. Press 1 for Slow Time (not during the boss fight), 2 to arm Grapeshot (the next word you finish also blows up every asteroid near it), or 3 for Mega Blast (destroys every asteroid on screen)."};
         int[] step = {0};
         StackPane animBox = new StackPane();
         animBox.setMinSize(TutorialAnims.W, TutorialAnims.H);
@@ -604,7 +604,7 @@ final class Screens {
             col.setPrefWidth(i == 3 ? 150 : 140);
             t.getColumns().add(col);
         }
-        t.setPlaceholder(Ui.lbl("No accounts with parental controls yet", 14, "#555555", true));
+        t.setPlaceholder(Ui.lbl("No accounts yet", 14, "#555555", true));
         t.setPrefWidth(580);
         t.setMaxHeight(420);
         Ui.glowOnFocus(t);
@@ -665,8 +665,7 @@ final class Screens {
         };
         np.setOnAction(e -> ok.run());
         Main.overlay(Ui.dialog("RESET PASSWORD · " + user.toUpperCase(), np, rule, err,
-                new HBox(16, Ui.btn("SAVE", Ui.RED, "white", 160, 44, ok),
-                        Ui.btn("CANCEL", Ui.BLACK, "white", 160, 44, Main::closeOverlay))), null, true);
+                saveCancelRow(ok)), null, true);
     }
 
     private static void playLimit(String user, Label msg, Runnable reload) {
@@ -691,8 +690,12 @@ final class Screens {
         };
         minutes.setOnAction(e -> ok.run());
         Main.overlay(Ui.dialog("PLAY TIME LIMIT · " + user.toUpperCase(), minutes, new HBox(6, daily, weekly), err,
-                new HBox(16, Ui.btn("SAVE", Ui.RED, "white", 160, 44, ok),
-                        Ui.btn("CANCEL", Ui.BLACK, "white", 160, 44, Main::closeOverlay))), null, true);
+                saveCancelRow(ok)), null, true);
+    }
+
+    private static HBox saveCancelRow(Runnable save) {
+        return new HBox(16, Ui.btn("SAVE", Ui.RED, "white", 160, 44, save),
+                Ui.btn("CANCEL", Ui.BLACK, "white", 160, 44, Main::closeOverlay));
     }
 
     // ---------- used by GameScreen ----------

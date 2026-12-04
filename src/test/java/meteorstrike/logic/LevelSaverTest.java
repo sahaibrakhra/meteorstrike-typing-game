@@ -1,35 +1,35 @@
 package meteorstrike.logic;
- 
+
 import static org.junit.jupiter.api.Assertions.*;
- 
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
- 
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
- 
+
 /**
  * Unit tests for LevelSaver.java. Each test saves into a new temporary
  * folder so real save data is never touched.
  *
- * <p>Some of these tests were suggest, but not implemented, by Claude.</p>
+ * <p>Some of these tests were suggested, but not implemented, by Claude.</p>
  *
  * @author Ettore Woods
  */
 public class LevelSaverTest {
- 
+
     private static final String USER = "pilot";
     private static final String PASS = "typ!ng#1";
- 
+
     @TempDir
     Path tempDir;
- 
+
     private JsonDataRepository repo;
     private AccountManager manager;
     private LevelSaver saver;
- 
+
     @BeforeEach
     public void setUp() {
         repo = new JsonDataRepository(tempDir.toString());
@@ -38,12 +38,12 @@ public class LevelSaverTest {
         assertTrue(manager.login(USER, PASS));
         saver = new LevelSaver(manager, repo);
     }
- 
+
     /** A summary with the given score and 60 seconds of play. */
     private LevelSummary summary(int score) {
         return new LevelSummary(score, 10, 2, 40.0, 90.0, 60.0);
     }
- 
+
     /** Clearing the current level unlocks the next one and saves it to disk. */
     @Test
     public void clearingLevelUnlocksNextAndSaves() {
@@ -53,7 +53,7 @@ public class LevelSaverTest {
         assertTrue(saved.getCompletedLevels().contains(1));
         assertEquals(500, saved.getHighScore(1));
     }
- 
+
     /** Losing a level saves stats and best score but does not unlock anything. */
     @Test
     public void losingLevelDoesNotUnlock() {
@@ -64,7 +64,7 @@ public class LevelSaverTest {
         assertEquals(300, saved.getProgress().getHighScore(1));
         assertEquals(60, saved.getStatistics().getTimePlayed());
     }
- 
+
     /** Replaying an earlier level does not move the player's current level. */
     @Test
     public void replayingEarlierLevelKeepsCurrentLevel() {
@@ -73,7 +73,7 @@ public class LevelSaverTest {
         saver.saveLevelResult(1, summary(200), true, 0, false);
         assertEquals(3, repo.loadAccount(USER).getProgress().getCurrentLevel());
     }
- 
+
     /** Clearing the last level marks it complete without going past it. */
     @Test
     public void lastLevelDoesNotGoPastMax() {
@@ -86,7 +86,7 @@ public class LevelSaverTest {
         assertEquals(Level.MAX_LEVEL, saved.getCurrentLevel());
         assertTrue(saved.getCompletedLevels().contains(Level.MAX_LEVEL));
     }
- 
+
     /** Statistics get the session, power-ups and boss win. */
     @Test
     public void statisticsAreUpdated() {
@@ -99,7 +99,7 @@ public class LevelSaverTest {
         assertEquals(1, stats.getBossesDefeated());
         assertEquals(5, stats.getHighestLevel());
     }
- 
+
     /** A new personal best goes on the high score table; a worse score does not. */
     @Test
     public void onlyPersonalBestsGoOnHighScoreTable() {
@@ -112,7 +112,7 @@ public class LevelSaverTest {
         saver.saveLevelResult(1, summary(700), true, 0, false);
         assertEquals(700, repo.loadHighScores().getTopTen("1").get(0).getScore());
     }
- 
+
     /** The tutorial saves nothing. */
     @Test
     public void tutorialSavesNothing() {
@@ -120,7 +120,7 @@ public class LevelSaverTest {
         assertEquals(0, repo.loadAccount(USER).getStatistics().getTimePlayed());
         assertTrue(repo.loadHighScores().getTopTen("0").isEmpty());
     }
- 
+
     /** Saving with nobody logged in is an error. */
     @Test
     public void needsLoggedInPlayer() {
@@ -128,7 +128,7 @@ public class LevelSaverTest {
         assertThrows(IllegalStateException.class,
                 () -> saver.saveLevelResult(1, summary(100), true, 0, false));
     }
- 
+
     /** A level that is still running cannot be saved. */
     @Test
     public void runningLevelCannotBeSaved() {
@@ -138,7 +138,7 @@ public class LevelSaverTest {
                 800, 500, new Random(1));
         assertThrows(IllegalStateException.class, () -> saver.saveLevelResult(loop));
     }
- 
+
     /** A real game loop that ends in Game Over saves its results. */
     @Test
     public void savesFromGameLoop() {
@@ -154,4 +154,3 @@ public class LevelSaverTest {
         assertTrue(repo.loadAccount(USER).getStatistics().getTimePlayed() > 0);
     }
 }
- 

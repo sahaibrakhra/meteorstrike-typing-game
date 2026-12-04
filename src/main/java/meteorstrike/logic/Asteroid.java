@@ -64,7 +64,6 @@ public class Asteroid {
      * @throws IllegalArgumentException if powerUp is null
      * The proceeding constructor is in case a power up is not passed as a parameter.
      */
-
     public Asteroid(String word, AsteroidSize size, double x, double velocity, PowerUp powerUp) {
         if (word == null || word.isEmpty()) {
             throw new IllegalArgumentException("word must not be empty");
@@ -87,7 +86,7 @@ public class Asteroid {
     }
 
     public Asteroid(String word, AsteroidSize size, double x, double velocity) {
-    this(word, size, x, velocity, PowerUp.NONE);
+        this(word, size, x, velocity, PowerUp.NONE);
     }
 
     /**

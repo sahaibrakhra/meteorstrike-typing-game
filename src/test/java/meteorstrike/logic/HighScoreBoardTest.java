@@ -130,7 +130,7 @@ public class HighScoreBoardTest {
         board.resetToDefaults();
         assertEquals(1, board.getTopTen("1").size());
     }
-    
+
     /**
      * Checks that renaming a player changes their scores but not the
      * default scores.

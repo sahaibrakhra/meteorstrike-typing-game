@@ -161,4 +161,17 @@ public class PowerUpInventoryTest {
         assertFalse(inventory.isSlowTimeActive());
         assertEquals(1.0, inventory.getSpeedMultiplier(), 0.001);
     }
+
+    /** Cancelling Slow Time stops it at once but keeps the other charges. */
+    @Test
+    public void cancelSlowTimeKeepsCharges() {
+        inventory.collect(PowerUp.SLOW_TIME);
+        inventory.collect(PowerUp.SLOW_TIME);
+        inventory.use(PowerUp.SLOW_TIME);
+        inventory.cancelSlowTime();
+        assertFalse(inventory.isSlowTimeActive());
+        assertEquals(0, inventory.getSlowTimeRemaining(), 0.001);
+        assertEquals(1.0, inventory.getSpeedMultiplier(), 0.001);
+        assertEquals(1, inventory.getCount(PowerUp.SLOW_TIME));
+    }
 }

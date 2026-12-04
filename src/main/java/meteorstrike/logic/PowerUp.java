@@ -4,21 +4,30 @@ package meteorstrike.logic;
  * The power-ups a player can use. Keys: 1 = SLOW_TIME, 2 = GRAPESHOT, 3 = MEGA_BLAST.
  *
  * @author Mayar Al Jawhary
- * @author Ettore 
+ * @author Ettore Woods
  */
-
 public enum PowerUp {
     /** A generic asteroid that grants nothing. */
     NONE("None", "#BDBDBD", 0.0, 0.0, 1.0, true, true),
 
-    /** Slows every asteroid for 5 seconds (FR 9). Normal levels only (FR 14). */
-    SLOW_TIME("Slow Time", "#3FA9F5", 5.0, 0.0, 0.4, true, false),
+    /**
+     * Slows every asteroid for 5 seconds (FR 9). Works on every level, but on
+     * the boss level only until the boss fight starts (GameLoop enforces that).
+     */
+    SLOW_TIME("Slow Time", "#3FA9F5", 5.0, 0.0, 0.4, true, true),
 
     /** Destroys every asteroid on screen (FR 9), so its radius is unlimited. */
     MEGA_BLAST("Mega Blast", "#FFC107", 0.0, Double.POSITIVE_INFINITY, 1.0, true, true),
 
-    /** Redirects nearby asteroids to the boss (FR 14). Boss levels only. */
-    GRAPESHOT("Grapeshot", "#B24BF3", 0.0, 250.0, 1.0, false, true);
+    /**
+     * Area of effect: once armed, the next asteroid the player finishes typing
+     * also destroys every asteroid within {@link #GRAPESHOT_RADIUS} pixels of it.
+     * During a boss fight the caught asteroids fly at the boss instead.
+     */
+    GRAPESHOT("Grapeshot", "#B24BF3", 0.0, PowerUp.GRAPESHOT_RADIUS, 1.0, true, true);
+
+    /** How far Grapeshot reaches from the typed asteroid, in pixels. */
+    public static final double GRAPESHOT_RADIUS = 150.0;
 
     /** The name shown to the player. */
     private final String displayName;

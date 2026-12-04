@@ -30,10 +30,6 @@ import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
 import meteorstrike.logic.Asteroid;
 import meteorstrike.logic.AsteroidSize;
@@ -67,14 +63,22 @@ import java.util.Random;
  */
 final class GameScreen {
     private static final String SHADOW = "-fx-effect:dropshadow(three-pass-box,black,0,1,2,2);";
+    private static final String STATUS_TEXT = "-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:white;" + SHADOW;
 
     /** Gap kept between the bottom of the play field and the line where asteroids hit the planet. */
     private static final double PLANET_LINE_GAP = 10;
 
-    /** One word chip on screen, drawn for one back-end asteroid. */
+    /**
+     * Chips are layered by how low they are: an asteroid lower on screen (closer to the planet) is drawn on
+     * top of the ones above it. Effects (explosions, floating text) keep view order 0 so they stay on top of
+     * every chip, and the boss sits behind them all.
+     */
+    private static final double CHIP_LAYER = 100_000, BOSS_LAYER = 1_000_000;
+
+    /** One asteroid on screen (a rock with its word), drawn for one back-end asteroid. */
     private static final class Chip {
         StackPane node;
-        final Text done = new Text(), rest = new Text();
+        AsteroidSprite sprite;
         boolean targeted;
         int typedShown = -1;
         double cx, cy;
@@ -98,7 +102,7 @@ final class GameScreen {
     private Label slowTimer;
     private String powState = "";
     private boolean paused, over;
-    private int lastShield;
+    private int lastShield, blastsSeen, pitySeen;
     private GameLoop loop;
     private Planet planetLogic;
     private Node planet;
@@ -161,8 +165,8 @@ final class GameScreen {
         planet = planetPane;
 
         // bottom status bar: full width, colour = shield level
-        shieldL.setStyle("-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:white;" + SHADOW);
-        wpmL.setStyle("-fx-font-size:24px;-fx-font-weight:bold;-fx-text-fill:white;" + SHADOW);
+        shieldL.setStyle(STATUS_TEXT);
+        wpmL.setStyle(STATUS_TEXT);
         Region sp2 = new Region();
         HBox.setHgrow(sp2, Priority.ALWAYS);
         shieldBar.setAlignment(Pos.CENTER_LEFT);
@@ -260,13 +264,12 @@ final class GameScreen {
             if (c == null) c = addChip(a);
             if (c.typedShown != a.getTypedCount()) {
                 c.typedShown = a.getTypedCount();
-                c.done.setText(a.getWord().substring(0, c.typedShown));
-                c.rest.setText(a.getWord().substring(c.typedShown));
+                c.sprite.setTyped(a.getWord(), c.typedShown);
             }
             boolean isTarget = a == target;
             if (isTarget != c.targeted) {
                 c.targeted = isTarget;
-                c.node.setStyle(chipStyle(a, isTarget));
+                c.sprite.setGlow(isTarget, glowColor(a));
             }
             double w = c.node.getWidth() > 0 ? c.node.getWidth() : c.node.prefWidth(-1);
             double h = c.node.getHeight() > 0 ? c.node.getHeight() : c.node.prefHeight(-1);
@@ -275,6 +278,7 @@ final class GameScreen {
             double y = a.getY() - h;
             c.node.setLayoutX(x);
             c.node.setLayoutY(y);
+            c.node.setViewOrder(CHIP_LAYER - a.getY());         // lower on screen = drawn on top
             c.cx = x + w / 2;
             c.cy = y + h / 2;
         }
@@ -293,34 +297,42 @@ final class GameScreen {
         if (shield < lastShield) hitPlanet(shield);
         lastShield = shield;
 
+        // Grapeshot went off: draw its blast radius around the typed asteroid
+        if (loop.getGrapeshotBlasts() > blastsSeen) {
+            blastsSeen = loop.getGrapeshotBlasts();
+            blastRing(loop.getLastBlastX(), loop.getLastBlastY() - 20);
+        }
+
+        // the screen was nearly full: the loop gave a free Mega Blast
+        if (loop.getPityAwards() > pitySeen) {
+            pitySeen = loop.getPityAwards();
+            floatText("FREE MEGA BLAST! PRESS 3", field.getWidth() / 2 - 160, field.getHeight() - 90, PowerUp.MEGA_BLAST.getColorHex());
+        }
+
         syncBoss();
         refresh();
     }
 
-    private static String chipStyle(Asteroid a, boolean targeted) {
-        String bg = targeted ? "white" : (a.isPowerUp() ? a.getPowerUp().getColorHex() : Ui.YELLOW);
-        return "-fx-background-color:" + bg + ";-fx-border-color:" + (targeted ? Ui.RED : Ui.BLACK)
-                + ";-fx-border-width:" + (targeted ? 4 : 3) + ";-fx-background-radius:30;-fx-border-radius:30;-fx-padding:6 18;";
+    /** The glow colour for an asteroid that carries a power-up, or null for a plain one. */
+    private static String glowColor(Asteroid a) {
+        return a.isPowerUp() ? a.getPowerUp().getColorHex() : null;
     }
 
     private Chip addChip(Asteroid a) {
         Chip c = new Chip();
         int size = a.getSize() == AsteroidSize.BIG ? 28 : a.getSize() == AsteroidSize.MEDIUM ? 24 : 20;
-        Font f = Font.font("Monospaced", FontWeight.BOLD, size);
-        c.done.setFont(f);
-        c.rest.setFont(f);
-        c.done.setFill(Color.web(Ui.RED));
-        c.rest.setFill(Color.web(Ui.BLACK));
-        c.rest.setText(a.getWord());
+        c.sprite = new AsteroidSprite(a.getWord(), size, rnd.nextInt(6));
         c.typedShown = 0;
-        c.node = new StackPane(new TextFlow(c.done, c.rest));
+        c.node = c.sprite.node;
         if (a.isPowerUp()) {                                     // power-up asteroids carry a small badge
             Label badge = Ui.lbl(a.getPowerUp().getDisplayName().toUpperCase(), 10, "white", true);
-            badge.setStyle(badge.getStyle() + "-fx-background-color:" + Ui.BLACK + ";-fx-padding:1 6;");
-            badge.setTranslateY(-(size * 0.9 + 6));
+            badge.setStyle(badge.getStyle() + "-fx-background-color:" + Ui.BLACK
+                    + ";-fx-border-color:" + a.getPowerUp().getColorHex() + ";-fx-border-width:2;-fx-padding:1 6;");
+            badge.setTranslateY(-c.sprite.badgeOffset());
+            badge.setMouseTransparent(true);
             c.node.getChildren().add(badge);
         }
-        c.node.setStyle(chipStyle(a, false));
+        c.sprite.setGlow(false, glowColor(a));
         c.node.setLayoutY(-100);
         field.getChildren().add(c.node);
         c.node.applyCss();
@@ -335,6 +347,7 @@ final class GameScreen {
         if (boss == null || !loop.isBossFightActive()) return;
         if (bossNode == null) {
             bossNode = buildBoss();
+            bossNode.setViewOrder(BOSS_LAYER);
             field.getChildren().add(0, bossNode);
             banner(boss.getName().toUpperCase() + " ATTACKS!");
         }
@@ -380,11 +393,11 @@ final class GameScreen {
         hpFrame.setStroke(Color.WHITE);
         hpFrame.setStrokeWidth(2);
         bossHpL = Ui.lbl("", 14, "white", true);
-        bossHpL.setStyle(bossHpL.getStyle() + SHADOW);
+        withShadow(bossHpL);
         bossHpL.setLayoutX(-100);
         bossHpL.setLayoutY(64);
         bossTimerL = Ui.lbl("", 12, Ui.YELLOW, true);
-        bossTimerL.setStyle(bossTimerL.getStyle() + SHADOW);
+        withShadow(bossTimerL);
         bossTimerL.setLayoutX(-100);
         bossTimerL.setLayoutY(104);
 
@@ -437,16 +450,15 @@ final class GameScreen {
     private void usePowerUp(int key) {
         PowerUp p = PowerUpInventory.forKey(key);
         if (loop.activatePowerUp(key)) {
-            floatText(p.getDisplayName().toUpperCase() + "!", field.getWidth() / 2 - 60, field.getHeight() - 60, p.getColorHex());
+            floatText(p.getDisplayName().toUpperCase() + (p == PowerUp.GRAPESHOT ? " ARMED: TYPE A WORD!" : "!"), field.getWidth() / 2 - 60, field.getHeight() - 60, p.getColorHex());
             if (p == PowerUp.MEGA_BLAST) flashField();
             sync();
             checkEnd();
         } else {
             Ui.shake(powBox);
-            if (!p.canSpawnOn(level == Level.MAX_LEVEL)) {
-                floatText(p == PowerUp.GRAPESHOT ? "GRAPESHOT: BOSS LEVEL ONLY" : "NO SLOW TIME ON THE BOSS LEVEL",
-                        field.getWidth() / 2 - 180, field.getHeight() - 60, Ui.RED);
-            }
+            String why = !loop.canUsePowerUp(p) ? "NO SLOW TIME IN THE BOSS FIGHT"
+                    : p == PowerUp.GRAPESHOT && loop.isGrapeshotArmed() ? "GRAPESHOT IS ALREADY ARMED" : null;
+            if (why != null) floatText(why, field.getWidth() / 2 - 180, field.getHeight() - 60, Ui.RED);
         }
     }
 
@@ -468,6 +480,25 @@ final class GameScreen {
         ft.setToValue(0);
         ParallelTransition pt = new ParallelTransition(st, ft);
         pt.setOnFinished(e -> field.getChildren().remove(boom));
+        pt.play();
+    }
+
+    private void blastRing(double x, double y) {
+        Circle ring = new Circle(x, y, PowerUp.GRAPESHOT_RADIUS);
+        ring.setFill(Color.web(PowerUp.GRAPESHOT.getColorHex(), 0.25));
+        ring.setStroke(Color.web(PowerUp.GRAPESHOT.getColorHex()));
+        ring.setStrokeWidth(6);
+        ring.setMouseTransparent(true);
+        ring.setScaleX(0.2);
+        ring.setScaleY(0.2);
+        field.getChildren().add(ring);
+        ScaleTransition st = new ScaleTransition(Duration.millis(300), ring);
+        st.setToX(1);
+        st.setToY(1);
+        FadeTransition ft = new FadeTransition(Duration.millis(500), ring);
+        ft.setToValue(0);
+        ParallelTransition pt = new ParallelTransition(st, ft);
+        pt.setOnFinished(e -> field.getChildren().remove(ring));
         pt.play();
     }
 
@@ -536,7 +567,7 @@ final class GameScreen {
         if (loop == null) {
             scoreL.setText("SCORE 00000");
             progL.setText("ASTEROIDS 0/" + new Level(level).getRequiredAsteroids());
-            buildPowerBox(new PowerUpInventory());
+            buildPowerBox(new PowerUpInventory(), false, false);
             return;
         }
         Score s = loop.getScore();
@@ -548,17 +579,16 @@ final class GameScreen {
             progL.setText("ASTEROIDS " + Math.min(s.getAsteroidsDestroyed(), need) + "/" + need);
         }
         if (s.getElapsedSeconds() > 3) wpmL.setText("WPM " + Math.round(s.getWpm()));
-        buildPowerBox(loop.getPowerUps());
+        buildPowerBox(loop.getPowerUps(), loop.isBossFightActive(), loop.isGrapeshotArmed());
     }
 
     /** Rebuilds the power-up icons only when a count or Slow Time changes; otherwise just ticks the timer. */
-    private void buildPowerBox(PowerUpInventory inv) {
-        boolean boss = level == Level.MAX_LEVEL;
+    private void buildPowerBox(PowerUpInventory inv, boolean bossFight, boolean armed) {
         boolean slowOn = inv.isSlowTimeActive();
         String state = inv.getCount(PowerUp.SLOW_TIME) + "," + inv.getCount(PowerUp.GRAPESHOT) + ","
-                + inv.getCount(PowerUp.MEGA_BLAST) + "," + slowOn;
+                + inv.getCount(PowerUp.MEGA_BLAST) + "," + slowOn + "," + bossFight + "," + armed;
         if (state.equals(powState)) {
-            if (slowTimer != null) slowTimer.setText(Math.max(0, (int) Math.ceil(inv.getSlowTimeRemaining())) + "s");
+            if (slowTimer != null) slowTimer.setText(slowTimeText(inv));
             return;
         }
         powState = state;
@@ -566,9 +596,10 @@ final class GameScreen {
         slowTimer = null;
         for (int key = 1; key <= 3; key++) {
             PowerUp p = PowerUpInventory.forKey(key);
-            // all three are always shown; Slow Time only works on normal levels and Grapeshot only on the boss level
-            powBox.getChildren().add(powerIcon(key, p, inv.getCount(p), p == PowerUp.SLOW_TIME && slowOn, inv,
-                    p.canSpawnOn(boss)));
+            // Slow Time switches off once the boss fight starts; an armed Grapeshot is highlighted
+            boolean active = (p == PowerUp.SLOW_TIME && slowOn) || (p == PowerUp.GRAPESHOT && armed);
+            boolean usable = !(p == PowerUp.SLOW_TIME && bossFight);
+            powBox.getChildren().add(powerIcon(key, p, inv.getCount(p), active, inv, usable));
         }
     }
 
@@ -605,23 +636,35 @@ final class GameScreen {
         }
         if ((count == 0 && !active) || !usable) g.setOpacity(0.35);
         Label lbl = Ui.lbl("[" + key + "] " + p.getDisplayName().toUpperCase() + " x" + count, 14, "white", true);
-        lbl.setStyle(lbl.getStyle() + SHADOW);
+        withShadow(lbl);
         VBox txt = new VBox(0, lbl);
         if (!usable) {
-            Label where = Ui.lbl(p == PowerUp.GRAPESHOT ? "boss level only" : "not on boss level", 12, "#DDDDDD", true);
-            where.setStyle(where.getStyle() + SHADOW);
+            Label where = Ui.lbl("off in boss fight", 12, "#DDDDDD", true);
+            withShadow(where);
             txt.getChildren().add(where);
             lbl.setOpacity(0.7);
         }
-        if (active) {
-            slowTimer = Ui.lbl(Math.max(0, (int) Math.ceil(inv.getSlowTimeRemaining())) + "s", 14, Ui.YELLOW, true);
-            slowTimer.setStyle(slowTimer.getStyle() + SHADOW);
+        if (active && p == PowerUp.GRAPESHOT) {
+            Label armedL = Ui.lbl("ARMED", 14, Ui.YELLOW, true);
+            withShadow(armedL);
+            txt.getChildren().add(armedL);
+        } else if (active) {
+            slowTimer = Ui.lbl(slowTimeText(inv), 14, Ui.YELLOW, true);
+            withShadow(slowTimer);
             txt.getChildren().add(slowTimer);
         }
         txt.setAlignment(Pos.CENTER_LEFT);
         HBox box = new HBox(8, new StackPane(r, g), txt);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
+    }
+
+    private static String slowTimeText(PowerUpInventory inv) {
+        return Math.max(0, (int) Math.ceil(inv.getSlowTimeRemaining())) + "s";
+    }
+
+    private static void withShadow(Label l) {
+        l.setStyle(l.getStyle() + SHADOW);
     }
 
     // ---------- pause / end states ----------

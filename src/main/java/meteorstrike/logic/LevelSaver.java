@@ -1,7 +1,7 @@
 package meteorstrike.logic;
- 
+
 import java.io.UncheckedIOException;
- 
+
 /**
  * Saves the results of a level when it ends (issue: save progress after a
  * level). It updates the logged in player's statistics, progress and best
@@ -31,13 +31,13 @@ import java.io.UncheckedIOException;
  * @author Ettore Woods
  */
 public class LevelSaver {
- 
+
     /** Gives the logged in account and saves it. */
     private final AccountManager accountManager;
- 
+
     /** Loads and saves the high score table. */
     private final DataRepository dataRepo;
- 
+
     /**
      * Creates a saver that uses the same repository as the account manager.
      *
@@ -52,7 +52,7 @@ public class LevelSaver {
         this.accountManager = accountManager;
         this.dataRepo = dataRepo;
     }
- 
+
     /**
      * Records and saves the results of a finished level.
      *
@@ -73,7 +73,7 @@ public class LevelSaver {
         return saveLevelResult(loop.getLevel().getLevelNumber(), loop.createSummary(),
                 state == GameState.LEVEL_CLEARED, loop.getPowerUpsUsed(), loop.isBossDefeated());
     }
- 
+
     /**
      * Records and saves the results of a finished level, from raw values.
      *
@@ -100,12 +100,12 @@ public class LevelSaver {
             return false;
         }
         int seconds = (int) Math.round(summary.secondsPlayed());
- 
+
         updateStatistics(account.getStatistics(), levelNumber, summary, seconds,
                 powerUpsUsed, bossDefeated);
         boolean newPersonalBest = updateProgress(account.getProgress(), levelNumber,
                 summary.score(), cleared);
- 
+
         try {
             if (newPersonalBest) {
                 HighScoreBoard board = dataRepo.loadHighScores();
@@ -120,7 +120,7 @@ public class LevelSaver {
         }
         return true;
     }
- 
+
     /**
      * Adds this attempt to the player's lifetime statistics.
      *
@@ -143,7 +143,7 @@ public class LevelSaver {
             stats.recordBossDefeated();
         }
     }
- 
+
     /**
      * Updates the player's best score and unlocks the next level if this
      * one was cleared. Replaying an earlier level marks it complete without
@@ -169,4 +169,3 @@ public class LevelSaver {
         return newBest;
     }
 }
- 

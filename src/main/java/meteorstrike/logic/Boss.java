@@ -20,27 +20,24 @@ public class Boss {
 
     /** Starting health points mapped by game difficulty. */
     public static final Map<Difficulty, Integer> HEALTH_BY_DIFFICULTY = Map.of(
-            Difficulty.NORMAL, 50,
-            Difficulty.MEDIUM, 75,
-            Difficulty.HARDCORE, 100
+            Difficulty.NORMAL, 40,
+            Difficulty.MEDIUM, 55,
+            Difficulty.HARDCORE, 70
     );
 
-    /** Time in seconds between boss attacks on the planet. */
-    public static final double DEFAULT_ATTACK_INTERVAL_SECONDS = 8.0;
+    /** Time in seconds between boss attacks on the planet. Tuned so the fight can be won at about 30 WPM. */
+    public static final double DEFAULT_ATTACK_INTERVAL_SECONDS = 12.0;
 
-    /** Multiplier applied to a big asteroid's damage when the boss attacks. */
-    public static final int ATTACK_DAMAGE_MULTIPLIER = 2;
-
-    /** Default damage dealt to the planet per boss attack (double a big asteroid). */
-    public static final int DEFAULT_ATTACK_DAMAGE = 2;
+    /** Default damage dealt to the planet per boss attack (one shield bar, like a big asteroid). */
+    public static final int DEFAULT_ATTACK_DAMAGE = 1;
 
     // Instance fields
     private final String name;
-    private int maxHealth;
+    private final int maxHealth;
     private int currentHealth;
-    private double attackIntervalSeconds;
+    private final double attackIntervalSeconds;
     private double attackCooldownRemaining;
-    private int attackDamage;
+    private final int attackDamage;
     private double xPos;
     private double yPos;
 
@@ -96,7 +93,7 @@ public class Boss {
      * Returns the starting health defined for a given difficulty.
      *
      * @param difficulty the chosen difficulty
-     * @return starting health points (50 Normal, 75 Medium, 100 Hardcore)
+     * @return starting health points (40 Normal, 55 Medium, 70 Hardcore)
      * @throws IllegalArgumentException if difficulty is null or unmapped
      */
     public static int getStartingHealthFor(Difficulty difficulty) {

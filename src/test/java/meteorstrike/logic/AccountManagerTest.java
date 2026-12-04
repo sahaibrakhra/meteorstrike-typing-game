@@ -286,14 +286,32 @@ public class AccountManagerTest {
     }
 
     /**
-     * Checks that a parent cannot change an account without parental
-     * controls.
+     * Checks that once a parental password exists, a parent can change an
+     * account that was made without parental controls ticked, but still
+     * not one that does not exist.
      */
     @Test
-    public void parentCannotEditUncontrolledAccount() {
+    public void parentCanEditAccountWithoutOwnParentalControls() {
         manager.createAccount("amy", PASS);
         becomeParent();
-        assertThrows(IllegalArgumentException.class, () -> manager.resetStatistics("amy"));
+        assertTrue(manager.resetPassword("amy", NEW_PASS));
+        manager.setPlayTimeLimit("amy", 30, Credentials.LimitPeriod.DAILY);
+        assertTrue(repo.loadAccount("amy").getCredentials().isPlayTimeLimited());
+        assertThrows(IllegalArgumentException.class, () -> manager.resetStatistics("nobody"));
+    }
+
+    /**
+     * Checks that once a parental password exists, only a parent can
+     * create accounts, but a player without parental controls ticked can
+     * still change their own login details.
+     */
+    @Test
+    public void parentalPasswordNeededToCreateButNotForUntickedPlayer() {
+        manager.createAccount("amy", PASS);
+        manager.setupParentalPassword("teacher123");
+        assertFalse(manager.createAccount("bob", PASS));
+        manager.login("amy", PASS);
+        assertTrue(manager.changePassword(PASS, NEW_PASS));
     }
 
     /**
@@ -333,17 +351,20 @@ public class AccountManagerTest {
     }
 
     /**
-     * Checks that a parent only sees accounts with parental controls.
+     * Checks that a parent sees every account on the computer, including
+     * ones made without parental controls ticked.
      */
     @Test
-    public void parentSeesOnlyControlledAccounts() {
+    public void parentSeesEveryAccount() {
         manager.createAccount("amy", PASS);
         becomeParent();
         manager.createAccount("zed", PASS, true);
-        manager.createAccount("bob", PASS, true);
+        manager.createAccount("bob", PASS, false);
         List<Account> accounts = manager.getAllAccounts();
-        assertEquals(2, accounts.size());
-        assertEquals("bob", accounts.get(0).getCredentials().getUsername());
+        assertEquals(3, accounts.size());
+        assertEquals("amy", accounts.get(0).getCredentials().getUsername());
+        assertEquals("bob", accounts.get(1).getCredentials().getUsername());
+        assertEquals("zed", accounts.get(2).getCredentials().getUsername());
     }
 
     /**
@@ -418,5 +439,22 @@ public class AccountManagerTest {
         manager.logout();
         assertNull(manager.getCurrentAccount());
         assertFalse(manager.isParent());
+    }
+
+    /**
+     * Checks that leaving parent mode locks the parent-only actions but
+     * keeps the player logged in.
+     */
+    @Test
+    public void logoutParentKeepsPlayerLoggedIn() {
+        becomeParent();
+        manager.createAccount("turtle", PASS);
+        manager.login("turtle", PASS);
+        manager.loginParent("teacher123");
+        assertTrue(manager.isParent());
+        manager.logoutParent();
+        assertFalse(manager.isParent());
+        assertEquals("turtle", manager.getCurrentAccount().getCredentials().getUsername());
+        assertThrows(IllegalStateException.class, () -> manager.getAllAccounts());
     }
 }

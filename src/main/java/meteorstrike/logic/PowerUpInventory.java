@@ -12,7 +12,7 @@ import java.util.Map;
 public class PowerUpInventory {
     public static final int MAX_CHARGES = 3;
 
-    private Map<PowerUp, Integer> charges = new EnumMap<>(PowerUp.class);
+    private final Map<PowerUp, Integer> charges = new EnumMap<>(PowerUp.class);
     private double slowTimeRemaining;
 
     /**
@@ -118,7 +118,6 @@ public class PowerUpInventory {
         return isSlowTimeActive() ? PowerUp.SLOW_TIME.getSpeedFactor() : 1.0;
     }
 
-
     /**
      * Maps a number key to its power-up.
      *
@@ -136,6 +135,13 @@ public class PowerUpInventory {
             default:
                 return PowerUp.NONE;
         }
+    }
+
+    /**
+     * Ends Slow Time early, for when the boss fight starts. Charges are kept.
+     */
+    public void cancelSlowTime() {
+        slowTimeRemaining = 0;
     }
 
     /**

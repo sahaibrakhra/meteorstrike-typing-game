@@ -97,7 +97,7 @@ public class CredentialsTest {
         assertTrue(json.has("playTimeLimitMinutes"));
     }
 
-    
+
     /**
      * Checks that play time adds up during the same day.
      */

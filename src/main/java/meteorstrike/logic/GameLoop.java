@@ -1,11 +1,11 @@
 package meteorstrike.logic;
- 
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
- 
+
 /**
  * Runs one level of the game. Each frame the UI calls {@link #tick(double)},
  * which spawns new asteroids over time, moves every asteroid, applies damage
@@ -20,8 +20,10 @@ import java.util.Random;
  * until the word is finished or the asteroid hits the planet.</p>
  *
  * <p>Power-ups are earned by typing a coloured power-up asteroid (FR 10) and
- * are held in a {@link PowerUpInventory}. Keys: 1 = Slow Time (normal levels),
- * 2 = Grapeshot (boss level), 3 = Mega Blast.</p>
+ * are held in a {@link PowerUpInventory}. Keys: 1 = Slow Time, 2 = Grapeshot,
+ * 3 = Mega Blast. Slow Time works everywhere except during a boss fight.
+ * Grapeshot arms an area blast: the next asteroid typed also destroys every
+ * asteroid within {@link PowerUp#GRAPESHOT_RADIUS} of it.</p>
  *
  * <p>The level is won when enough asteroids are destroyed and lost when the
  * planet's shield reaches zero (FR 8, 13). Asteroids fall faster and spawn
@@ -44,70 +46,131 @@ import java.util.Random;
  * @author Ettore Woods
  */
 public class GameLoop {
- 
-    /** The chance (0 to 1) that a new asteroid carries a power-up. */
-    public static final double POWER_UP_CHANCE = 0.1;
- 
+
     /** Asteroids spawn at least this far from the left and right edges, in pixels. */
     public static final double SPAWN_MARGIN = 40.0;
- 
+
     /** How much faster each destroyed asteroid makes the level, as a fraction (FR 4). */
     public static final double RAMP_PER_ASTEROID = 0.02;
- 
+
     /** The most the level can speed up, as a fraction (0.5 means 50% faster). */
-    public static final double MAX_RAMP = 0.5;
- 
+    public static final double MAX_RAMP = 0.2;
+
+    /**
+     * A free Mega Blast is given when the falling asteroids on screen come
+     * within this many of the level's cap and the player has none.
+     */
+    public static final int PITY_MARGIN = 1;
+
+    /** A free Mega Blast never triggers with fewer falling asteroids than this. */
+    public static final int PITY_MIN_ASTEROIDS = 2;
+
+    /**
+     * During the boss fight asteroids are the player's ammunition, so they
+     * spawn this much more often (0.5 means twice as often).
+     */
+    public static final double BOSS_FIGHT_SPAWN_FACTOR = 0.8;
+
+    /** During the boss fight, new asteroids fall this much faster on every difficulty. */
+    public static final double BOSS_FIGHT_SPEED_FACTOR = 1.15;
+
+    /**
+     * If no power-up has appeared by the time this fraction of a level's
+     * required asteroids has spawned, the next asteroid carries one, so every
+     * level (except the tutorial) has at least one power-up.
+     */
+    public static final double GUARANTEED_POWER_UP_POINT = 0.5;
+
+    /** Seconds after a free Mega Blast before another can be given. */
+    public static final double PITY_COOLDOWN_SECONDS = 20.0;
+
     /** Where the boss sits, in pixels from the top of the screen. */
     public static final double BOSS_Y = 120.0;
- 
+
     /** The level being played. */
     private final Level level;
- 
+
     /** The planet the player defends. */
     private final Planet planet;
- 
+
     /** The word source for new asteroids. */
     private final WordBank wordBank;
- 
+
     /** Random numbers for spawn position, size and power-ups. */
     private final Random random;
- 
+
     /** The score, typing speed and errors for this attempt. */
     private final Score score;
- 
+
     /** The width of the play area in pixels. */
     private final double screenWidth;
- 
+
     /** The y position where the planet's surface begins. */
     private final double planetY;
- 
+
     /** The fall speed of new asteroids after the difficulty multiplier. */
     private final double asteroidSpeed;
- 
+
+    /** The most falling asteroids allowed on screen at once on the chosen difficulty. */
+    private final int maxOnScreen;
+
+    /** The fewest falling asteroids kept on screen on the chosen difficulty. */
+    private final int minOnScreen;
+
+    /** The chance that a new asteroid carries a power-up on the chosen difficulty. */
+    private final double powerUpChance;
+
+    /** Whether a free Mega Blast can be given on the chosen difficulty. */
+    private final boolean pityEnabled;
+
     /** The asteroids currently on screen. */
     private final List<Asteroid> asteroids = new ArrayList<>();
- 
+
     /** The power-ups the player holds and Slow Time. */
     private final PowerUpInventory powerUps = new PowerUpInventory();
- 
+
     /** The boss, or null if this is not a boss level. */
     private final Boss boss;
- 
+
     /** The asteroid the player is typing, or null if none is locked. */
     private Asteroid target;
- 
+
     /** The current phase of the level. */
     private GameState state;
- 
+
     /** Seconds since the last asteroid spawned. */
     private double spawnTimer;
- 
+
     /** How many power-ups the player used this attempt. */
     private int powerUpsUsed;
- 
+
+    /** How many asteroids have spawned this attempt. */
+    private int asteroidsSpawned;
+
+    /** True once an asteroid carrying a power-up has spawned this attempt. */
+    private boolean powerUpSpawned;
+
     /** True once the boss fight has started on a boss level. */
     private boolean bossFightActive;
- 
+
+    /** Seconds until another free Mega Blast can be given. */
+    private double pityCooldown;
+
+    /** How many free Mega Blasts were given this attempt, so the UI can announce a new one. */
+    private int pityAwards;
+
+    /** True after Grapeshot is used, until the next asteroid is typed. */
+    private boolean grapeshotArmed;
+
+    /** How many Grapeshot blasts have gone off, so the UI can spot a new one. */
+    private int grapeshotBlasts;
+
+    /** Where the last Grapeshot blast went off. */
+    private double lastBlastX;
+
+    /** Where the last Grapeshot blast went off. */
+    private double lastBlastY;
+
     /**
      * Creates a game loop for one level, ready to play.
      *
@@ -123,7 +186,7 @@ public class GameLoop {
                     double screenWidth, double planetY) {
         this(level, difficulty, wordBank, planet, screenWidth, planetY, new Random());
     }
- 
+
     /**
      * Creates a game loop with a chosen random source, so tests can repeat a game.
      *
@@ -153,10 +216,14 @@ public class GameLoop {
         this.random = random;
         this.score = new Score();
         this.asteroidSpeed = level.getBaseSpeed() * level.getDifficultyMultiplier(difficulty);
+        this.maxOnScreen = level.getMaxOnScreen(difficulty);
+        this.minOnScreen = level.getMinOnScreen(difficulty);
+        this.powerUpChance = level.getPowerUpChance(difficulty);
+        this.pityEnabled = level.givesPityMegaBlast(difficulty);
         this.boss = level.isBossLevel() ? new Boss(difficulty, screenWidth / 2, BOSS_Y) : null;
         restart();
     }
- 
+
     /**
      * Starts the level again from the beginning: clears the screen, the
      * score and power-ups, refills the planet's shield and heals the boss.
@@ -169,6 +236,12 @@ public class GameLoop {
         planet.reset();
         powerUpsUsed = 0;
         bossFightActive = false;
+        asteroidsSpawned = 0;
+        powerUpSpawned = false;
+        grapeshotArmed = false;
+        grapeshotBlasts = 0;
+        pityCooldown = 0;
+        pityAwards = 0;
         if (boss != null) {
             boss.reset();
         }
@@ -176,7 +249,7 @@ public class GameLoop {
         spawnTimer = level.getSpawnRate();
         state = GameState.PLAYING;
     }
- 
+
     /**
      * Runs one frame. Does nothing unless the level is being played.
      *
@@ -193,12 +266,13 @@ public class GameLoop {
         score.update(deltaSeconds);
         powerUps.update(deltaSeconds);
         updateSpawning(deltaSeconds);
+        updatePityMegaBlast(deltaSeconds);
         applySpeedMultiplier();
         moveAsteroids(deltaSeconds);
         updateBoss(deltaSeconds);
         checkWinOrLose();
     }
- 
+
     /**
      * Handles one key press. Letters type the targeted word, keys 1 to 3
      * use a power-up, and 0 pauses or resumes (FR 23). Other keys are
@@ -225,22 +299,25 @@ public class GameLoop {
         checkWinOrLose();
         return correct;
     }
- 
+
     /**
      * Uses the power-up bound to a number key (1 Slow Time, 2 Grapeshot,
-     * 3 Mega Blast). A power-up is not spent if it cannot be used on this
-     * level (FR 14), or for Slow Time, while Slow Time is already running.
+     * 3 Mega Blast). A power-up is not spent if it cannot be used right now
+     * (Slow Time during a boss fight), if Slow Time is already running, or if
+     * Grapeshot is already armed.
      *
      * @param key the number key pressed, 1 to 3
      * @return true if a power-up was used
      */
     public boolean activatePowerUp(int key) {
         PowerUp powerUp = PowerUpInventory.forKey(key);
-        if (state != GameState.PLAYING || powerUp == PowerUp.NONE
-                || !powerUp.canSpawnOn(level.isBossLevel())) {
+        if (state != GameState.PLAYING || !canUsePowerUp(powerUp)) {
             return false;
         }
         if (powerUp == PowerUp.SLOW_TIME && powerUps.isSlowTimeActive()) {
+            return false;
+        }
+        if (powerUp == PowerUp.GRAPESHOT && grapeshotArmed) {
             return false;
         }
         if (!powerUps.use(powerUp)) {
@@ -251,23 +328,21 @@ public class GameLoop {
                 applySpeedMultiplier();
                 break;
             case GRAPESHOT:
-                fireGrapeshot();
+                grapeshotArmed = true;
                 break;
             case MEGA_BLAST:
                 for (Asteroid asteroid : new ArrayList<>(asteroids)) {
                     if (!asteroid.isRedirected()) {
-                        destroy(asteroid, false);
+                        destroy(asteroid);
                     }
                 }
-                break;
-            default:
                 break;
         }
         powerUpsUsed++;
         checkWinOrLose();
         return true;
     }
- 
+
     /**
      * Pauses the level. Asteroids stop and play time is not counted.
      */
@@ -276,7 +351,7 @@ public class GameLoop {
             state = GameState.PAUSED;
         }
     }
- 
+
     /**
      * Resumes a paused level.
      */
@@ -285,7 +360,7 @@ public class GameLoop {
             state = GameState.PLAYING;
         }
     }
- 
+
     /**
      * Pauses a running level or resumes a paused one.
      *
@@ -302,7 +377,7 @@ public class GameLoop {
         }
         return false;
     }
- 
+
     /**
      * Spawns a new asteroid each time the spawn interval passes. On a normal
      * level, no more are spawned once the ones on screen are enough to clear it.
@@ -316,10 +391,15 @@ public class GameLoop {
             spawnAsteroid();
             spawnTimer -= interval;
         }
+        // Keep the screen busy on harder difficulties
+        while (getFallingCount() < minOnScreen && needsMoreAsteroids()) {
+            spawnAsteroid();
+            spawnTimer = 0;
+        }
         // Do not save up spawns while the screen is full
         spawnTimer = Math.min(spawnTimer, interval);
     }
- 
+
     /**
      * Checks whether more asteroids are needed. On a boss level they keep
      * coming until the boss is beaten.
@@ -328,12 +408,77 @@ public class GameLoop {
      *         required, or this is a boss level
      */
     private boolean needsMoreAsteroids() {
+        if (getFallingCount() >= maxOnScreen) {
+            return false;
+        }
         if (level.isBossLevel()) {
             return true;
         }
         return score.getAsteroidsDestroyed() + asteroids.size() < level.getRequiredAsteroids();
     }
- 
+
+    /**
+     * Counts the asteroids still falling toward the planet (not the ones
+     * flying at the boss), which is what the on-screen cap limits.
+     *
+     * @return the number of falling asteroids
+     */
+    public int getFallingCount() {
+        int count = 0;
+        for (Asteroid asteroid : asteroids) {
+            if (!asteroid.isRedirected()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Returns the most falling asteroids allowed on screen at once, after difficulty.
+     *
+     * @return the on-screen cap
+     */
+    public int getMaxOnScreen() {
+        return maxOnScreen;
+    }
+
+    /**
+     * Returns how many falling asteroids trigger a free Mega Blast.
+     *
+     * @return the threshold, at least PITY_MIN_ASTEROIDS and above the on-screen minimum
+     */
+    public int getPityThreshold() {
+        return Math.max(Math.max(PITY_MIN_ASTEROIDS, minOnScreen + 1), maxOnScreen - PITY_MARGIN);
+    }
+
+    /**
+     * Gives a free Mega Blast when the screen is nearly full, the player has
+     * none, and the cooldown has run out. Not in the tutorial, which cannot be lost.
+     *
+     * @param deltaSeconds the time since the last frame, in seconds
+     */
+    private void updatePityMegaBlast(double deltaSeconds) {
+        pityCooldown = Math.max(0, pityCooldown - deltaSeconds);
+        if (!pityEnabled || level.isTutorial() || pityCooldown > 0
+                || powerUps.getCount(PowerUp.MEGA_BLAST) > 0
+                || getFallingCount() < getPityThreshold()) {
+            return;
+        }
+        if (powerUps.collect(PowerUp.MEGA_BLAST)) {
+            pityAwards++;
+            pityCooldown = PITY_COOLDOWN_SECONDS;
+        }
+    }
+
+    /**
+     * Returns how many free Mega Blasts were given this attempt.
+     *
+     * @return the number given
+     */
+    public int getPityAwards() {
+        return pityAwards;
+    }
+
     /**
      * Returns how much faster the level is now, from destroyed asteroids (FR 4).
      *
@@ -342,26 +487,29 @@ public class GameLoop {
     public double getRampMultiplier() {
         return 1.0 + Math.min(MAX_RAMP, score.getAsteroidsDestroyed() * RAMP_PER_ASTEROID);
     }
- 
+
     /**
-     * Returns the fall speed a new asteroid would get now, after difficulty
-     * and the ramp from destroyed asteroids.
+     * Returns the fall speed a new asteroid would get now, after difficulty,
+     * the ramp from destroyed asteroids and the boss fight speed-up.
      *
      * @return the speed in pixels per second
      */
     public double getCurrentAsteroidSpeed() {
-        return asteroidSpeed * getRampMultiplier();
+        double speed = asteroidSpeed * getRampMultiplier();
+        return bossFightActive ? speed * BOSS_FIGHT_SPEED_FACTOR : speed;
     }
- 
+
     /**
-     * Returns the time between spawns now, shorter as the level ramps up.
+     * Returns the time between spawns now, shorter as the level ramps up
+     * and during the boss fight.
      *
      * @return seconds between spawns
      */
     public double getCurrentSpawnInterval() {
-        return level.getSpawnRate() / getRampMultiplier();
+        double interval = level.getSpawnRate() / getRampMultiplier();
+        return bossFightActive ? interval * BOSS_FIGHT_SPAWN_FACTOR : interval;
     }
- 
+
     /**
      * Creates one asteroid at the top of the screen with a random word,
      * size, x position and, sometimes, a power-up.
@@ -374,29 +522,60 @@ public class GameLoop {
         AsteroidSize size = sizes[random.nextInt(sizes.length)];
         double usableWidth = Math.max(0, screenWidth - 2 * SPAWN_MARGIN);
         double x = usableWidth > 0 ? SPAWN_MARGIN + random.nextDouble() * usableWidth : screenWidth / 2;
-        Asteroid asteroid = new Asteroid(word, size, x, getCurrentAsteroidSpeed(), choosePowerUp());
+        asteroidsSpawned++;
+        PowerUp powerUp = choosePowerUp();
+        if (powerUp == PowerUp.NONE && powerUpIsOverdue()) {
+            powerUp = randomAllowedPowerUp();
+        }
+        if (powerUp != PowerUp.NONE) {
+            powerUpSpawned = true;
+        }
+        Asteroid asteroid = new Asteroid(word, size, x, getCurrentAsteroidSpeed(), powerUp);
         asteroid.setSpeedMultiplier(powerUps.getSpeedMultiplier());
         asteroids.add(asteroid);
     }
- 
+
     /**
      * Picks a power-up for a new asteroid (FR 10, 14).
      *
      * @return a power-up allowed on this level, or NONE
      */
     private PowerUp choosePowerUp() {
-        if (random.nextDouble() >= POWER_UP_CHANCE) {
+        if (random.nextDouble() >= powerUpChance) {
             return PowerUp.NONE;
         }
+        return randomAllowedPowerUp();
+    }
+
+    /**
+     * Checks whether the guaranteed power-up is due: none has appeared yet and
+     * enough of the level has spawned. Never in the tutorial.
+     *
+     * @return true if the next asteroid must carry a power-up
+     */
+    private boolean powerUpIsOverdue() {
+        if (powerUpSpawned || level.isTutorial()) {
+            return false;
+        }
+        int due = Math.max(1, (int) Math.ceil(level.getRequiredAsteroids() * GUARANTEED_POWER_UP_POINT));
+        return asteroidsSpawned >= due;
+    }
+
+    /**
+     * Picks one of the power-ups allowed right now, at random.
+     *
+     * @return a power-up allowed on this level, or NONE if there are none
+     */
+    private PowerUp randomAllowedPowerUp() {
         List<PowerUp> allowed = new ArrayList<>();
         for (PowerUp powerUp : PowerUp.values()) {
-            if (powerUp != PowerUp.NONE && powerUp.canSpawnOn(level.isBossLevel())) {
+            if (canUsePowerUp(powerUp)) {
                 allowed.add(powerUp);
             }
         }
-        return allowed.get(random.nextInt(allowed.size()));
+        return allowed.isEmpty() ? PowerUp.NONE : allowed.get(random.nextInt(allowed.size()));
     }
- 
+
     /**
      * Sets every asteroid's speed to match Slow Time, so it starts and ends
      * for all of them at once.
@@ -407,7 +586,7 @@ public class GameLoop {
             asteroid.setSpeedMultiplier(multiplier);
         }
     }
- 
+
     /**
      * Moves every asteroid. Ones that reach the planet damage its shield and
      * are removed (FR 3). Redirected ones that reach the boss count as
@@ -420,25 +599,25 @@ public class GameLoop {
         while (it.hasNext()) {
             Asteroid asteroid = it.next();
             asteroid.update(deltaSeconds);
-            if (asteroid.hasReachedPlanet(planetY)) {
+            boolean crashed = asteroid.hasReachedPlanet(planetY);
+            if (!crashed && !asteroid.hasReachedTarget()) {
+                continue;
+            }
+            it.remove();
+            if (asteroid == target) {
+                target = null;
+            }
+            if (crashed) {
                 damagePlanet(asteroid.getSize().getDamage());
-                it.remove();
-                if (asteroid == target) {
-                    target = null;
-                }
-            } else if (asteroid.hasReachedTarget()) {
-                it.remove();
+            } else {
                 score.addDestroyedAsteroid(asteroid.getSize());
                 if (bossFightActive) {
                     boss.takeDamage(bossDamageFor(asteroid));
                 }
-                if (asteroid == target) {
-                    target = null;
-                }
             }
         }
     }
- 
+
     /**
      * Lets the boss attack the planet when its timer runs out (FR 123).
      *
@@ -449,7 +628,7 @@ public class GameLoop {
             damagePlanet(boss.getAttackDamage());
         }
     }
- 
+
     /**
      * Types one letter. With no target, it locks onto the asteroid closest
      * to the planet whose word starts with the letter.
@@ -471,18 +650,21 @@ public class GameLoop {
         }
         score.recordCorrectKeystroke();
         if (target.isFullyTyped()) {
+            if (grapeshotArmed) {
+                fireGrapeshot(target);
+            }
             if (bossFightActive) {
                 // FR 14: during the boss fight, typed asteroids fly at the boss
                 powerUps.collect(target.getPowerUp());
                 target.redirectTo(boss.getX(), boss.getY());
                 target = null;
             } else {
-                destroy(target, true);
+                destroy(target);
             }
         }
         return true;
     }
- 
+
     /**
      * Finds the asteroid closest to the planet whose word starts with a letter.
      *
@@ -504,42 +686,103 @@ public class GameLoop {
         }
         return best;
     }
- 
+
     /**
-     * Removes an asteroid and awards its points.
+     * Removes an asteroid, awards its points and collects any power-up it
+     * carried, whether it was typed or caught by Mega Blast or Grapeshot.
      *
-     * @param asteroid     the asteroid to destroy
-     * @param grantPowerUp true to collect its power-up (only when typed)
+     * @param asteroid the asteroid to destroy
      */
-    private void destroy(Asteroid asteroid, boolean grantPowerUp) {
+    private void destroy(Asteroid asteroid) {
         asteroids.remove(asteroid);
         score.addDestroyedAsteroid(asteroid.getSize());
-        if (grantPowerUp) {
-            powerUps.collect(asteroid.getPowerUp());
-        }
+        powerUps.collect(asteroid.getPowerUp());
         if (asteroid == target) {
             target = null;
         }
     }
- 
+
     /**
-     * Sends every asteroid within Grapeshot's radius of the planet toward
-     * the boss, so the ones about to hit are saved first (FR 14).
+     * Grapeshot's blast: every asteroid within {@link PowerUp#GRAPESHOT_RADIUS}
+     * of the typed asteroid is destroyed and scores points. During the boss
+     * fight they fly at the boss instead, so they damage it. The typed
+     * asteroid itself is handled by the caller as usual.
+     *
+     * @param center the asteroid the player just finished typing
      */
-    private void fireGrapeshot() {
-        double radius = PowerUp.GRAPESHOT.getRadius();
-        for (Asteroid asteroid : asteroids) {
-            if (!asteroid.isRedirected()
-                    && asteroid.distanceTo(screenWidth / 2, planetY) <= radius) {
+    private void fireGrapeshot(Asteroid center) {
+        grapeshotArmed = false;
+        grapeshotBlasts++;
+        lastBlastX = center.getX();
+        lastBlastY = center.getY();
+        for (Asteroid asteroid : new ArrayList<>(asteroids)) {
+            if (asteroid == center || asteroid.isRedirected()
+                    || asteroid.distanceTo(lastBlastX, lastBlastY) > PowerUp.GRAPESHOT_RADIUS) {
+                continue;
+            }
+            if (bossFightActive) {
+                powerUps.collect(asteroid.getPowerUp());
                 asteroid.resetTyping();
                 asteroid.redirectTo(boss.getX(), boss.getY());
-                if (asteroid == target) {
-                    target = null;
-                }
+            } else {
+                destroy(asteroid);
             }
         }
     }
- 
+
+    /**
+     * Checks whether a power-up can be used or spawned right now. Slow Time
+     * is turned off once the boss fight starts; the others always work.
+     *
+     * @param powerUp the power-up to check
+     * @return true if it is allowed now
+     */
+    public boolean canUsePowerUp(PowerUp powerUp) {
+        if (powerUp == null || powerUp == PowerUp.NONE) {
+            return false;
+        }
+        if (powerUp == PowerUp.SLOW_TIME && bossFightActive) {
+            return false;
+        }
+        return powerUp.canSpawnOn(level.isBossLevel());
+    }
+
+    /**
+     * Checks whether Grapeshot is armed and waiting for the next typed asteroid.
+     *
+     * @return true if armed
+     */
+    public boolean isGrapeshotArmed() {
+        return grapeshotArmed;
+    }
+
+    /**
+     * Returns how many Grapeshot blasts have gone off this attempt.
+     *
+     * @return the number of blasts
+     */
+    public int getGrapeshotBlasts() {
+        return grapeshotBlasts;
+    }
+
+    /**
+     * Returns the x position of the last Grapeshot blast.
+     *
+     * @return x in pixels
+     */
+    public double getLastBlastX() {
+        return lastBlastX;
+    }
+
+    /**
+     * Returns the y position of the last Grapeshot blast.
+     *
+     * @return y in pixels
+     */
+    public double getLastBlastY() {
+        return lastBlastY;
+    }
+
     /**
      * Removes shield bars, except in the tutorial, where the shield is
      * infinite (FR 51).
@@ -551,7 +794,7 @@ public class GameLoop {
             planet.takeDamage(damage);
         }
     }
- 
+
     /**
      * Returns how much health an asteroid takes off the boss. The wiki does
      * not say, so longer words hit harder: one point per letter.
@@ -562,7 +805,7 @@ public class GameLoop {
     private static int bossDamageFor(Asteroid asteroid) {
         return asteroid.getWord().length();
     }
- 
+
     /**
      * Ends the level or starts the boss fight. Losing is checked first, so a
      * frame that does both is a loss (FR 13, 125). On a normal level, reaching
@@ -586,12 +829,15 @@ public class GameLoop {
             if (thresholdReached) {
                 bossFightActive = true;
                 boss.reset();
+                // Slow Time stops when the boss fight starts
+                powerUps.cancelSlowTime();
+                applySpeedMultiplier();
             }
         } else if (boss.isDefeated()) {
             state = GameState.LEVEL_CLEARED;
         }
     }
- 
+
     /**
      * Checks whether the boss fight has started.
      *
@@ -600,7 +846,7 @@ public class GameLoop {
     public boolean isBossFightActive() {
         return bossFightActive;
     }
- 
+
     /**
      * Checks whether the boss was beaten, for Statistics.recordBossDefeated.
      *
@@ -609,7 +855,7 @@ public class GameLoop {
     public boolean isBossDefeated() {
         return bossFightActive && boss.isDefeated();
     }
- 
+
     /**
      * Returns the boss, for drawing it and its health bar (FR 120).
      *
@@ -618,7 +864,7 @@ public class GameLoop {
     public Boss getBoss() {
         return boss;
     }
- 
+
     /**
      * Returns the asteroids on screen, for drawing.
      *
@@ -627,7 +873,7 @@ public class GameLoop {
     public List<Asteroid> getAsteroids() {
         return Collections.unmodifiableList(asteroids);
     }
- 
+
     /**
      * Returns the asteroid being typed, so the UI can highlight it.
      *
@@ -636,7 +882,7 @@ public class GameLoop {
     public Asteroid getTarget() {
         return target;
     }
- 
+
     /**
      * Returns the current phase of the level.
      *
@@ -645,7 +891,7 @@ public class GameLoop {
     public GameState getState() {
         return state;
     }
- 
+
     /**
      * Returns the score for this attempt.
      *
@@ -654,7 +900,7 @@ public class GameLoop {
     public Score getScore() {
         return score;
     }
- 
+
     /**
      * Returns the planet being defended.
      *
@@ -663,7 +909,7 @@ public class GameLoop {
     public Planet getPlanet() {
         return planet;
     }
- 
+
     /**
      * Returns the level being played.
      *
@@ -672,7 +918,7 @@ public class GameLoop {
     public Level getLevel() {
         return level;
     }
- 
+
     /**
      * Returns the fall speed of new asteroids, after difficulty but before the ramp.
      *
@@ -681,7 +927,7 @@ public class GameLoop {
     public double getAsteroidSpeed() {
         return asteroidSpeed;
     }
- 
+
     /**
      * Returns the power-ups the player holds, for the HUD.
      *
@@ -690,7 +936,7 @@ public class GameLoop {
     public PowerUpInventory getPowerUps() {
         return powerUps;
     }
- 
+
     /**
      * Returns how many power-ups were used, for Statistics.recordBoosterUsed.
      *
@@ -699,7 +945,7 @@ public class GameLoop {
     public int getPowerUpsUsed() {
         return powerUpsUsed;
     }
- 
+
     /**
      * Builds the results for the end-of-level screen.
      *
@@ -709,4 +955,4 @@ public class GameLoop {
         return score.createSummary();
     }
 }
- 
+

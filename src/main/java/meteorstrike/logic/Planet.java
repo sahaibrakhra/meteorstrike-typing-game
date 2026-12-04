@@ -110,5 +110,5 @@ public class Planet {
     public double getShieldFraction() {
         return (double) planetShield / maxPlanetShield;
     }
-    
+
 }

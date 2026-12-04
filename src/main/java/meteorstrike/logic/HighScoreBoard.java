@@ -77,7 +77,7 @@ public class HighScoreBoard {
         }
     }
 
-    
+
     /**
      * Changes a player's name on every level's scores, used when a player
      * changes their username. Default scores are not changed.
