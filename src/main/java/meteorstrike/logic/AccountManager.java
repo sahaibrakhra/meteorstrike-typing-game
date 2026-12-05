@@ -36,6 +36,20 @@ public class AccountManager {
     /** Whether a parent has entered the parental password */
     private boolean parentLoggedIn;
 
+    /** What happened when a player tried to change their own password. */
+    public enum PasswordChange {
+        /** The password was changed and saved. */
+        CHANGED,
+        /** Nobody is logged in. */
+        NOT_LOGGED_IN,
+        /** The current password typed was wrong. */
+        WRONG_PASSWORD,
+        /** The account has parental controls and the parental password typed was wrong. */
+        WRONG_PARENT_PASSWORD,
+        /** The new password does not follow the password rules. */
+        INVALID_NEW_PASSWORD
+    }
+
     /**
      * Creates an account manager that saves and loads through the given
      * repository.
@@ -223,12 +237,49 @@ public class AccountManager {
      * @return true if the password was changed
      */
     public boolean changePassword(String currentPass, String newPass) {
-        if (!canChangeOwnCredentials(currentPass) || !isValidPassword(newPass)) {
-            return false;
+        return changeOwnPassword(currentPass, newPass, null) == PasswordChange.CHANGED;
+    }
+
+    /**
+     * Changes the current player's password from the Stats and Settings
+     * screen. The current password must be right. A player with parental
+     * controls also needs the parental password, unless a parent is already
+     * logged in; checking it does not unlock the parent-only actions.
+     *
+     * @param currentPass the player's current password, as a check
+     * @param newPass the new password, which must follow the password rules
+     * @param parentPass the parental password, or null if the account has
+     *        no parental controls
+     * @return what happened; the password is only saved for
+     *         {@link PasswordChange#CHANGED}
+     */
+    public PasswordChange changeOwnPassword(String currentPass, String newPass, String parentPass) {
+        if (currentAccount == null) {
+            return PasswordChange.NOT_LOGGED_IN;
+        }
+        if (!currentAccount.getCredentials().verifyPassword(currentPass)) {
+            return PasswordChange.WRONG_PASSWORD;
+        }
+        if (isParentNeededForOwnChanges() && !settings.verifyParent(parentPass)) {
+            return PasswordChange.WRONG_PARENT_PASSWORD;
+        }
+        if (!isValidPassword(newPass)) {
+            return PasswordChange.INVALID_NEW_PASSWORD;
         }
         currentAccount.getCredentials().setPassword(newPass);
         dataRepo.saveAccount(currentAccount);
-        return true;
+        return PasswordChange.CHANGED;
+    }
+
+    /**
+     * Checks if the current player needs the parental password to change
+     * their own login details: their account has parental controls ticked
+     * and no parent is logged in.
+     *
+     * @return true if the parental password is needed
+     */
+    public boolean isParentNeededForOwnChanges() {
+        return currentAccount != null && currentAccount.getCredentials().isParentalEnabled() && !parentLoggedIn;
     }
 
     /**
@@ -450,7 +501,7 @@ public class AccountManager {
         if (currentAccount == null || !currentAccount.getCredentials().verifyPassword(currentPass)) {
             return false;
         }
-        return !currentAccount.getCredentials().isParentalEnabled() || parentLoggedIn;
+        return !isParentNeededForOwnChanges();
     }
 
     /**
@@ -517,4 +568,4 @@ public class AccountManager {
         }
         return account;
     }
-}
+}

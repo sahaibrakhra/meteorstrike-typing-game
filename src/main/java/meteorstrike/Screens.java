@@ -571,14 +571,71 @@ final class Screens {
         (Main.soundOn ? on : off).setSelected(true);
         on.selectedProperty().addListener((o, a, b) -> { if (b) { Main.soundOn = true; GameData.saveSettings(); } });
         off.selectedProperty().addListener((o, a, b) -> { if (b) { Main.soundOn = false; GameData.saveSettings(); } });
-        VBox settings = Ui.dialog("SETTINGS",
+        List<Node> rows = new ArrayList<>(List.of(
                 Ui.lbl("Sound", 16, Ui.BLACK, true), new HBox(6, on, off),
-                Ui.lbl("Default difficulty", 16, Ui.BLACK, true), difficultyRow(),
-                Ui.btn("PARENT / TEACHER MENU", Ui.BLACK, "white", 380, 48, Screens::toParentLogin));
+                Ui.lbl("Default difficulty", 16, Ui.BLACK, true), difficultyRow()));
+        if (GameData.accounts().getCurrentAccount() != null) {      // only a logged-in player has a password to change
+            rows.add(Ui.btn("CHANGE PASSWORD", Ui.YELLOW, Ui.BLACK, 380, 48, Screens::changePassword));
+        }
+        rows.add(Ui.btn("PARENT / TEACHER MENU", Ui.BLACK, "white", 380, 48, Screens::toParentLogin));
+        VBox settings = Ui.dialog("SETTINGS", rows.toArray(new Node[0]));
         HBox center = new HBox(40, left, settings);
         center.setAlignment(Pos.CENTER);
         return wrap(Ui.art(Ui.RED, false), top("STATS & SETTINGS", Screens::home), center,
                 "Tab: move   Enter: select   Esc: back");
+    }
+
+    /**
+     * Opens the popup where the logged-in player changes their own password. The current password is
+     * always needed; an account with parental controls also needs the parent password (see
+     * {@link AccountManager#changeOwnPassword}). Tab moves between the fields and buttons, and Enter in
+     * any field saves.
+     */
+    static void changePassword() {
+        AccountManager am = GameData.accounts();
+        boolean needParent = am.isParentNeededForOwnChanges();
+        PasswordField cur = Ui.pass("Current password");
+        PasswordField np = Ui.pass("New password");
+        PasswordField np2 = Ui.pass("Confirm new password");
+        PasswordField pp = Ui.pass("Parent password (required)");
+        pp.setVisible(needParent);
+        pp.setManaged(needParent);
+        Label rule = Ui.lbl(PASSWORD_RULE, 12, "#555555", false);
+        rule.setWrapText(true);
+        rule.setMaxWidth(340);
+        Label err = Ui.lbl("", 13, Ui.RED, true);
+        err.setWrapText(true);
+        err.setMaxWidth(340);
+        Runnable ok = () -> {
+            if (!AccountManager.isValidPassword(np.getText())) { err.setText(PASSWORD_RULE); Ui.shake(np); return; }
+            if (!np.getText().equals(np2.getText())) { err.setText("New passwords don't match."); Ui.shake(np2); return; }
+            switch (am.changeOwnPassword(cur.getText(), np.getText(), needParent ? pp.getText() : null)) {
+                case CHANGED:
+                    Main.closeOverlay();
+                    Button done = Ui.btn("OK", Ui.RED, "white", 200, 44, Main::closeOverlay);
+                    Main.overlay(Ui.dialog("PASSWORD CHANGED",
+                            Ui.lbl("Use your new password next time you log in.", 16, Ui.BLACK, true), done), null, true);
+                    Platform.runLater(done::requestFocus);
+                    break;
+                case WRONG_PASSWORD:
+                    err.setText("Your current password is wrong."); Ui.shake(cur);
+                    break;
+                case WRONG_PARENT_PASSWORD:
+                    err.setText("Wrong parent password. Your account has parental controls, so a parent must agree.");
+                    Ui.shake(pp);
+                    break;
+                case INVALID_NEW_PASSWORD:
+                    err.setText(PASSWORD_RULE);
+                    break;
+                default:
+                    err.setText("Log in first.");
+            }
+        };
+        for (PasswordField f : new PasswordField[]{cur, np, np2, pp}) f.setOnAction(e -> ok.run());
+        VBox box = Ui.dialog("CHANGE PASSWORD", cur, np, np2, pp, rule, err, saveCancelRow(ok));
+        box.setPrefWidth(400);
+        Main.overlay(box, null, true);
+        Platform.runLater(cur::requestFocus);
     }
 
     /** The statistics shown in every stats grid, in the order they are laid out. */

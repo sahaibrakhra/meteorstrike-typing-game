@@ -218,6 +218,60 @@ public class AccountManagerTest {
     }
 
     /**
+     * Checks that a player changing their own password is told what went
+     * wrong, and that only a successful change is saved.
+     */
+    @Test
+    public void changeOwnPasswordReportsEachProblem() {
+        assertEquals(AccountManager.PasswordChange.NOT_LOGGED_IN, manager.changeOwnPassword(PASS, NEW_PASS, null));
+        manager.createAccount("turtle", PASS);
+        manager.login("turtle", PASS);
+        assertFalse(manager.isParentNeededForOwnChanges());
+        assertEquals(AccountManager.PasswordChange.WRONG_PASSWORD, manager.changeOwnPassword("wrong", NEW_PASS, null));
+        assertEquals(AccountManager.PasswordChange.INVALID_NEW_PASSWORD, manager.changeOwnPassword(PASS, "weak", null));
+        assertTrue(new AccountManager(repo).login("turtle", PASS));
+
+        assertEquals(AccountManager.PasswordChange.CHANGED, manager.changeOwnPassword(PASS, NEW_PASS, null));
+        AccountManager fresh = new AccountManager(repo);
+        assertFalse(fresh.login("turtle", PASS));
+        assertTrue(fresh.login("turtle", NEW_PASS));
+    }
+
+    /**
+     * Checks that a player with parental controls can change their own
+     * password with the parental password, and that typing it does not
+     * unlock the parent-only actions.
+     */
+    @Test
+    public void controlledPlayerChangesOwnPasswordWithParentPassword() {
+        becomeParent();
+        manager.createAccount("turtle", PASS, true);
+        manager.login("turtle", PASS);
+        assertTrue(manager.isParentNeededForOwnChanges());
+        assertEquals(AccountManager.PasswordChange.WRONG_PARENT_PASSWORD, manager.changeOwnPassword(PASS, NEW_PASS, null));
+        assertEquals(AccountManager.PasswordChange.WRONG_PARENT_PASSWORD, manager.changeOwnPassword(PASS, NEW_PASS, "nope"));
+        assertEquals(AccountManager.PasswordChange.WRONG_PASSWORD,
+                manager.changeOwnPassword("wrong", NEW_PASS, "teacher123"));
+
+        assertEquals(AccountManager.PasswordChange.CHANGED, manager.changeOwnPassword(PASS, NEW_PASS, "teacher123"));
+        assertFalse(manager.isParent());
+        assertTrue(new AccountManager(repo).login("turtle", NEW_PASS));
+    }
+
+    /**
+     * Checks that once a parental password exists, a player without
+     * parental controls ticked still changes their password on their own.
+     */
+    @Test
+    public void uncontrolledPlayerChangesOwnPasswordWithoutParent() {
+        becomeParent();
+        manager.createAccount("amy", PASS, false);
+        manager.login("amy", PASS);
+        assertFalse(manager.isParentNeededForOwnChanges());
+        assertEquals(AccountManager.PasswordChange.CHANGED, manager.changeOwnPassword(PASS, NEW_PASS, null));
+    }
+
+    /**
      * Checks that after a username change, only the new name works.
      */
     @Test
