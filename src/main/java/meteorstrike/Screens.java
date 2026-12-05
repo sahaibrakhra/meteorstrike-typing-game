@@ -513,14 +513,12 @@ final class Screens {
         return new StackPane(Ui.art(Ui.RED, false), bp);
     }
 
-    /** Asks whether to save before leaving the game. */
+    /**
+     * Asks whether the player wants to exit the game. Progress is already saved whenever a level ends and
+     * whenever a setting changes, so Yes just saves once more quietly (like closing the window) and exits.
+     */
     static void exitDialog() {
-        VBox box = Ui.dialog("LEAVE THE GAME?",
-                Ui.lbl("Save your progress before exiting?", 15, Ui.BLACK, false),
-                Ui.btn("SAVE & EXIT", Ui.RED, "white", 340, 46, () -> { GameData.save(); Platform.exit(); }),
-                Ui.btn("EXIT WITHOUT SAVING", Ui.BLACK, "white", 340, 44, Platform::exit),
-                Ui.btn("CANCEL", Ui.YELLOW, Ui.BLACK, 340, 40, Main::closeOverlay));
-        Main.overlay(box, null, true);
+        confirm("Do you want to exit the game?", () -> { GameData.save(); Platform.exit(); });
     }
 
     /**
