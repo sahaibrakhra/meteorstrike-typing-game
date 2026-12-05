@@ -11,8 +11,9 @@ public enum PowerUp {
     NONE("None", "#BDBDBD", 0.0, 0.0, 1.0, true, true),
 
     /**
-     * Slows every asteroid for 5 seconds (FR 9). Works on every level, but on
-     * the boss level only until the boss fight starts (GameLoop enforces that).
+     * Slows every falling asteroid for 5 seconds (FR 9). Works on every level;
+     * during a boss fight, asteroids flying at the boss keep full speed
+     * (GameLoop enforces that).
      */
     SLOW_TIME("Slow Time", "#3FA9F5", 5.0, 0.0, 0.4, true, true),
 

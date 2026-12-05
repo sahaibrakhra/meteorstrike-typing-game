@@ -28,6 +28,9 @@ public class WordBank {
     /** The most recently picked words, oldest first. */
     private List<String> recentWords = new ArrayList<>();
 
+    /** Creates an empty word bank; call {@link #loadBank(String)} to fill it. */
+    public WordBank() {}
+
     /**
      * Loads words from a "tier,word" file in resources.
      *

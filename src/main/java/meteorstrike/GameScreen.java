@@ -82,7 +82,6 @@ final class GameScreen {
     private static final double CHIP_LAYER = 100_000, BOSS_LAYER = 1_000_000;
 
     /** One asteroid on screen (a rock with its word), drawn for one back-end asteroid. */
-    /** One asteroid on screen (a rock with its word), drawn for one back-end asteroid. */
     private static final class Chip {
         /** The node added to the play field. */
         StackPane node;
@@ -94,6 +93,9 @@ final class GameScreen {
         int typedShown = -1;
         /** Centre of the chip on screen, for explosions and floating text. */
         double cx, cy;
+
+        /** Creates an empty chip; its node and sprite are set when it is added to the play field. */
+        Chip() {}
     }
 
     /** The level being played and the difficulty index. */
@@ -186,8 +188,7 @@ final class GameScreen {
         // top HUD
         String title = level == Level.TUTORIAL_LEVEL
                 ? "TUTORIAL · YOUR SHIELD CAN'T BREAK HERE"
-                : "LEVEL " + level + " · " + GameData.name(level).toUpperCase() + " · " + Main.DIFFS[diff].toUpperCase()
-                        + (level == Level.MAX_LEVEL ? " · BOSS" : "");
+                : "LEVEL " + level + " · " + GameData.name(level).toUpperCase() + " · " + Main.DIFFS[diff].toUpperCase();
         Label lv = Ui.lbl(title, 20, "white", true);
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
@@ -310,7 +311,7 @@ final class GameScreen {
             boolean crashed = !a.isRedirected() && !a.isFullyTyped() && a.getY() >= field.getHeight() - PLANET_LINE_GAP;
             if (!crashed) {
                 explode(c.cx, c.cy);
-                floatText("+" + a.getSize().getPoints(), c.cx, c.cy - 20, Ui.CYAN);
+                floatText("+" + loop.getScore().pointsFor(a.getSize()), c.cx, c.cy - 20, Ui.CYAN);
                 astro.cheer(true);
             }
         }
@@ -429,23 +430,30 @@ final class GameScreen {
         bossTimerL.setText("attacks in " + (int) Math.ceil(boss.getAttackCooldownRemaining()) + "s");
     }
 
+    /** Each level's titan body colour, indexed by level number, so every planet's titan looks different. */
+    private static final String[] BOSS_BODY = {"#5B2A86", "#7A7A86", "#9A3B22", "#A9822F", "#2E5A9A", "#5B2A86"};
+    /** Each level's titan crater colour, a darker shade of its body colour. */
+    private static final String[] BOSS_CRATER = {"#3E1C5E", "#52525C", "#6B2614", "#755A1E", "#1D3B66", "#3E1C5E"};
+
     /**
      * A code-drawn rock monster centred on (0, 0), with its name, health bar and attack timer below it.
+     * Its colours depend on the level, so each planet's titan looks different.
      *
      * @return the boss drawing
      */
     private Group buildBoss() {
+        int look = Math.max(0, Math.min(BOSS_BODY.length - 1, level));
         Polygon body = new Polygon();
         int n = 14;
         for (int i = 0; i < n; i++) {
             double ang = i * 2 * Math.PI / n, r = 62 + (i % 2 == 0 ? 10 : -4) + rnd.nextDouble() * 6;
             body.getPoints().addAll(Math.cos(ang) * r, Math.sin(ang) * r * 0.85);
         }
-        body.setFill(Color.web("#5B2A86"));
+        body.setFill(Color.web(BOSS_BODY[look]));
         body.setStroke(Color.web(Ui.BLACK));
         body.setStrokeWidth(5);
-        Circle crater1 = new Circle(-30, -22, 12, Color.web("#3E1C5E"));
-        Circle crater2 = new Circle(34, 24, 9, Color.web("#3E1C5E"));
+        Circle crater1 = new Circle(-30, -22, 12, Color.web(BOSS_CRATER[look]));
+        Circle crater2 = new Circle(34, 24, 9, Color.web(BOSS_CRATER[look]));
         Ellipse eyeL = new Ellipse(-20, -4, 13, 9), eyeR = new Ellipse(20, -4, 13, 9);
         for (Ellipse e : new Ellipse[]{eyeL, eyeR}) {
             e.setFill(Color.web(Ui.YELLOW));
@@ -544,8 +552,7 @@ final class GameScreen {
             checkEnd();
         } else {
             Ui.shake(powBox);
-            String why = !loop.canUsePowerUp(p) ? "NO SLOW TIME IN THE BOSS FIGHT"
-                    : p == PowerUp.GRAPESHOT && loop.isGrapeshotArmed() ? "GRAPESHOT IS ALREADY ARMED" : null;
+            String why = p == PowerUp.GRAPESHOT && loop.isGrapeshotArmed() ? "GRAPESHOT IS ALREADY ARMED" : null;
             if (why != null) floatText(why, field.getWidth() / 2 - 180, field.getHeight() - 60, Ui.RED);
         }
     }
@@ -693,7 +700,7 @@ final class GameScreen {
         if (loop == null) {
             scoreL.setText("SCORE 00000");
             progL.setText("ASTEROIDS 0/" + new Level(level).getRequiredAsteroids());
-            buildPowerBox(new PowerUpInventory(), false, false);
+            buildPowerBox(new PowerUpInventory(), false);
             return;
         }
         Score s = loop.getScore();
@@ -705,20 +712,19 @@ final class GameScreen {
             progL.setText("ASTEROIDS " + Math.min(s.getAsteroidsDestroyed(), need) + "/" + need);
         }
         if (s.getElapsedSeconds() > 3) wpmL.setText("WPM " + Math.round(s.getWpm()));
-        buildPowerBox(loop.getPowerUps(), loop.isBossFightActive(), loop.isGrapeshotArmed());
+        buildPowerBox(loop.getPowerUps(), loop.isGrapeshotArmed());
     }
 
     /**
-     * Rebuilds the power-up icons only when a count or Slow Time changes; otherwise just ticks the timer.
+     * Rebuilds the power-up icons only when a count, Slow Time or Grapeshot changes; otherwise just ticks the timer.
      *
-     * @param inv       the player's power-ups
-     * @param bossFight true during the boss fight
-     * @param armed     true while Grapeshot is armed
+     * @param inv   the player's power-ups
+     * @param armed true while Grapeshot is armed
      */
-    private void buildPowerBox(PowerUpInventory inv, boolean bossFight, boolean armed) {
+    private void buildPowerBox(PowerUpInventory inv, boolean armed) {
         boolean slowOn = inv.isSlowTimeActive();
         String state = inv.getCount(PowerUp.SLOW_TIME) + "," + inv.getCount(PowerUp.GRAPESHOT) + ","
-                + inv.getCount(PowerUp.MEGA_BLAST) + "," + slowOn + "," + bossFight + "," + armed;
+                + inv.getCount(PowerUp.MEGA_BLAST) + "," + slowOn + "," + armed;
         if (state.equals(powState)) {
             if (slowTimer != null) slowTimer.setText(slowTimeText(inv));
             return;
@@ -728,10 +734,9 @@ final class GameScreen {
         slowTimer = null;
         for (int key = 1; key <= 3; key++) {
             PowerUp p = PowerUpInventory.forKey(key);
-            // Slow Time switches off once the boss fight starts; an armed Grapeshot is highlighted
+            // A running Slow Time and an armed Grapeshot are highlighted
             boolean active = (p == PowerUp.SLOW_TIME && slowOn) || (p == PowerUp.GRAPESHOT && armed);
-            boolean usable = !(p == PowerUp.SLOW_TIME && bossFight);
-            powBox.getChildren().add(powerIcon(key, p, inv.getCount(p), active, inv, usable));
+            powBox.getChildren().add(powerIcon(key, p, inv.getCount(p), active, inv));
         }
     }
 
@@ -743,10 +748,9 @@ final class GameScreen {
      * @param count  the charges held
      * @param active true while it is running or armed
      * @param inv    the inventory, for the Slow Time countdown
-     * @param usable false when it cannot be used right now
      * @return the icon
      */
-    private Node powerIcon(int key, PowerUp p, int count, boolean active, PowerUpInventory inv, boolean usable) {
+    private Node powerIcon(int key, PowerUp p, int count, boolean active, PowerUpInventory inv) {
         Rectangle r = new Rectangle(44, 44);
         r.setFill(Color.web(Ui.BLACK));
         r.setStroke(Color.web(active ? Ui.YELLOW : p.getColorHex()));
@@ -777,16 +781,10 @@ final class GameScreen {
             }
             g.getChildren().add(new Circle(0, 8, 5, col));
         }
-        if ((count == 0 && !active) || !usable) g.setOpacity(0.35);
+        if (count == 0 && !active) g.setOpacity(0.35);
         Label lbl = Ui.lbl("[" + key + "] " + p.getDisplayName().toUpperCase() + " x" + count, 14, "white", true);
         withShadow(lbl);
         VBox txt = new VBox(0, lbl);
-        if (!usable) {
-            Label where = Ui.lbl("off in boss fight", 12, "#DDDDDD", true);
-            withShadow(where);
-            txt.getChildren().add(where);
-            lbl.setOpacity(0.7);
-        }
         if (active && p == PowerUp.GRAPESHOT) {
             Label armedL = Ui.lbl("ARMED", 14, Ui.YELLOW, true);
             withShadow(armedL);

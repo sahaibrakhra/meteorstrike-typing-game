@@ -8,10 +8,12 @@ import javafx.application.Application;
  * ("JavaFX runtime components are missing"). This class does not extend it,
  * so the check is skipped and JavaFX loads normally.
  *
- *
  * @author Ettore Woods
  */
 public class Launcher {
+
+    /** Holds the static entry point only, so it is never created. */
+    private Launcher() {}
 
     /**
      * Launches the JavaFX game window.

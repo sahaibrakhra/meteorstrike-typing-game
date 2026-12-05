@@ -18,26 +18,102 @@ public class BossTest {
     /** Creates a Normal-difficulty boss before each test. */
     @BeforeEach
     public void setUp() {
-        boss = new Boss(Difficulty.NORMAL, 400.0, 120.0);
+        boss = new Boss(Level.MAX_LEVEL, Difficulty.NORMAL, 400.0, 120.0);
     }
 
-    /** Difficulty constructor sets starting health from HEALTH_BY_DIFFICULTY. */
+    /** The level constructor names the titan and sets its health from the level and difficulty. */
     @Test
-    public void difficultyConstructorSetsScaledHealth() {
-        Boss normalBoss = new Boss(Difficulty.NORMAL, 100.0, 50.0);
-        Boss mediumBoss = new Boss(Difficulty.MEDIUM, 100.0, 50.0);
-        Boss hardcoreBoss = new Boss(Difficulty.HARDCORE, 100.0, 50.0);
+    public void levelConstructorSetsScaledHealth() {
+        Boss normalBoss = new Boss(1, Difficulty.NORMAL, 100.0, 50.0);
+        Boss mediumBoss = new Boss(1, Difficulty.MEDIUM, 100.0, 50.0);
+        Boss hardcoreBoss = new Boss(1, Difficulty.HARDCORE, 100.0, 50.0);
 
-        assertEquals(Boss.HEALTH_BY_DIFFICULTY.get(Difficulty.NORMAL), normalBoss.getMaxHealth());
-        assertEquals(Boss.HEALTH_BY_DIFFICULTY.get(Difficulty.NORMAL), normalBoss.getCurrentHealth());
-        assertEquals(Boss.HEALTH_BY_DIFFICULTY.get(Difficulty.MEDIUM), mediumBoss.getMaxHealth());
-        assertEquals(Boss.HEALTH_BY_DIFFICULTY.get(Difficulty.HARDCORE), hardcoreBoss.getMaxHealth());
-        assertEquals(Boss.DEFAULT_NAME, normalBoss.getName());
+        assertEquals(Boss.getStartingHealthFor(1, Difficulty.NORMAL), normalBoss.getMaxHealth());
+        assertEquals(normalBoss.getMaxHealth(), normalBoss.getCurrentHealth());
+        assertEquals(Boss.getStartingHealthFor(1, Difficulty.MEDIUM), mediumBoss.getMaxHealth());
+        assertEquals(Boss.getStartingHealthFor(1, Difficulty.HARDCORE), hardcoreBoss.getMaxHealth());
+        assertTrue(mediumBoss.getMaxHealth() > normalBoss.getMaxHealth());
+        assertTrue(hardcoreBoss.getMaxHealth() > mediumBoss.getMaxHealth());
+        assertEquals("Moon Titan", normalBoss.getName());
         assertEquals(Boss.DEFAULT_ATTACK_DAMAGE, normalBoss.getAttackDamage());
         assertEquals(Boss.DEFAULT_ATTACK_INTERVAL_SECONDS,
                 normalBoss.getAttackCooldownRemaining(), 0.001);
         assertEquals(100.0, normalBoss.getX(), 0.001);
         assertEquals(50.0, normalBoss.getY(), 0.001);
+    }
+
+    /** Every level from 1 to 5 has its own titan, and the tutorial has none. */
+    @Test
+    public void everyLevelHasItsOwnTitan() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+            names.add(Boss.nameFor(lv));
+        }
+        assertEquals(Level.MAX_LEVEL, names.size());
+        assertThrows(IllegalArgumentException.class, () -> Boss.nameFor(Level.TUTORIAL_LEVEL));
+        assertThrows(IllegalArgumentException.class, () -> Boss.nameFor(Level.MAX_LEVEL + 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Boss(Level.TUTORIAL_LEVEL, Difficulty.NORMAL, 0, 0));
+    }
+
+    /** Every titan needs 12 WPM more than the rest of its level, on every difficulty. */
+    @Test
+    public void titanNeedsTwelveMoreThanItsLevel() {
+        for (Difficulty d : Difficulty.values()) {
+            for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+                assertEquals(new Level(lv).getExpectedWpm(d) + Boss.BOSS_WPM_BONUS, Boss.getRequiredWpm(lv, d));
+            }
+        }
+        assertEquals(12, Boss.BOSS_WPM_BONUS);
+    }
+
+    /** Normal sits halfway between Easy and Hardcore, and every difficulty gets harder each level. */
+    @Test
+    public void normalIsHalfwayBetweenEasyAndHardcore() {
+        for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+            Level level = new Level(lv);
+            int easy = level.getExpectedWpm(Difficulty.NORMAL);
+            int normal = level.getExpectedWpm(Difficulty.MEDIUM);
+            int hard = level.getExpectedWpm(Difficulty.HARDCORE);
+            assertEquals((easy + hard) / 2, normal);
+            assertTrue(easy < normal && normal < hard);
+            if (lv > 1) {
+                for (Difficulty d : Difficulty.values()) {
+                    assertTrue(Boss.getRequiredWpm(lv, d) > Boss.getRequiredWpm(lv - 1, d));
+                }
+            }
+        }
+    }
+
+    /** The tuned titan WPM targets for each level on Easy, Normal and Hardcore. */
+    @Test
+    public void tunedWpmTargets() {
+        int[] easy = {18, 21, 24, 26, 28};
+        int[] normal = {25, 31, 37, 42, 48};
+        int[] hard = {32, 41, 50, 59, 68};
+        for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+            assertEquals(easy[lv - 1], Boss.getRequiredWpm(lv, Difficulty.NORMAL));
+            assertEquals(normal[lv - 1], Boss.getRequiredWpm(lv, Difficulty.MEDIUM));
+            assertEquals(hard[lv - 1], Boss.getRequiredWpm(lv, Difficulty.HARDCORE));
+        }
+    }
+
+    /**
+     * Typing at exactly the target WPM deals the titan's health in letters
+     * in the time its attacks take to break a full shield.
+     */
+    @Test
+    public void healthMatchesTargetWpmOverTheFight() {
+        double fightSeconds = Boss.FIGHT_ATTACKS * Boss.DEFAULT_ATTACK_INTERVAL_SECONDS;
+        for (Difficulty d : Difficulty.values()) {
+            for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+                double lettersAtTarget = Boss.getRequiredWpm(lv, d) * 5.0 * fightSeconds / 60.0;
+                assertEquals(lettersAtTarget, Boss.getStartingHealthFor(lv, d), 0.5);
+            }
+        }
+        assertEquals(75, Boss.getStartingHealthFor(1, Difficulty.NORMAL));
+        assertEquals(117, Boss.getStartingHealthFor(5, Difficulty.NORMAL));
+        assertEquals(283, Boss.getStartingHealthFor(5, Difficulty.HARDCORE));
     }
 
     /** Modular constructor stores custom name, health, cooldown, damage, and position. */
@@ -58,7 +134,7 @@ public class BossTest {
     @Test
     public void nullDifficultyThrows() {
         try {
-            new Boss(null, 100.0, 100.0);
+            new Boss(1, null, 100.0, 100.0);
             fail("Expected IllegalArgumentException for null difficulty");
         } catch (IllegalArgumentException expected) {
             // expected
@@ -157,7 +233,8 @@ public class BossTest {
         assertEquals(1.0, boss.getHealthFraction(), 0.001);
 
         boss.takeDamage(boss.getMaxHealth() / 2);
-        assertEquals(0.5, boss.getHealthFraction(), 0.001);
+        double left = boss.getMaxHealth() - boss.getMaxHealth() / 2;
+        assertEquals(left / boss.getMaxHealth(), boss.getHealthFraction(), 0.001);
 
         boss.takeDamage(boss.getMaxHealth());
         assertEquals(0.0, boss.getHealthFraction(), 0.001);
@@ -185,14 +262,11 @@ public class BossTest {
                 boss.getAttackCooldownRemaining(), 0.001);
     }
 
-    /** The tuned boss numbers: health per difficulty, attack timer and damage. */
+    /** The tuned attack timer and damage. */
     @Test
     public void tunedBossSettings() {
-        assertEquals(40, Boss.getStartingHealthFor(Difficulty.NORMAL));
-        assertEquals(55, Boss.getStartingHealthFor(Difficulty.MEDIUM));
-        assertEquals(70, Boss.getStartingHealthFor(Difficulty.HARDCORE));
-        Boss b = new Boss(Difficulty.NORMAL, 0, 0);
-        assertEquals(12.0, b.getAttackCooldownRemaining(), 0.0001);
+        Boss b = new Boss(3, Difficulty.NORMAL, 0, 0);
+        assertEquals(10.0, b.getAttackCooldownRemaining(), 0.0001);
         assertEquals(1, b.getAttackDamage());
     }
 }

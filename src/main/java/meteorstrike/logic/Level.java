@@ -3,13 +3,14 @@ package meteorstrike.logic;
 /**
  * Holds settings for one level which are speed, spawn rate, asteroids to clear,
  * word tier and whether it has a boss. Level 0 will represent the tutorial.
+ * Every other level ends in a titan fight (see {@link Boss}).
  *
  * @author Mayar Al Jawhary
  */
 public class Level {
     /** The level number used for the tutorial. */
     public static final int TUTORIAL_LEVEL = 0;
-    /** The last level, which is also the boss level. */
+    /** The last level. */
     public static final int MAX_LEVEL = 5;
     /** The only word that appears in the tutorial. */
     public static final String TUTORIAL_WORD = "asteroid";
@@ -43,6 +44,15 @@ public class Level {
 
     /** Asteroids the player must destroy to clear each level. */
     private static final int[] REQUIRED_ASTEROIDS = {5, 10, 15, 20, 25, 30};
+    /**
+     * Typing speed (WPM) each level expects before its titan on Easy, by
+     * level number. The titan needs {@link Boss#BOSS_WPM_BONUS} more.
+     */
+    private static final int[] EXPECTED_WPM_EASY = {0, 6, 9, 12, 14, 16};
+
+    /** Typing speed (WPM) each level expects before its titan on Hardcore, by level number. */
+    private static final int[] EXPECTED_WPM_HARDCORE = {0, 20, 29, 38, 47, 56};
+
     /** Word tier used for each level (0 is the tutorial word). */
     private static final int[] WORD_TIERS = {0, 1, 2, 3, 4, 4};
 
@@ -77,7 +87,7 @@ public class Level {
         this.requiredAsteroids = REQUIRED_ASTEROIDS[num];
         this.wordTier = WORD_TIERS[num];
         this.maxOnScreen = MAX_ON_SCREEN[num];
-        this.hasBoss = num == MAX_LEVEL;
+        this.hasBoss = num != TUTORIAL_LEVEL;
     }
 
     /**
@@ -141,6 +151,29 @@ public class Level {
     }
 
     /**
+     * Returns the typing speed this level expects before its titan, in words
+     * per minute. Normal is halfway between Easy and Hardcore, rounded down.
+     * The tutorial expects no particular speed.
+     *
+     * @param difficulty the player's chosen difficulty
+     * @return the expected WPM (0 for the tutorial)
+     * @throws IllegalArgumentException if difficulty is null
+     */
+    public int getExpectedWpm(Difficulty difficulty) {
+        requireDifficulty(difficulty);
+        int easy = EXPECTED_WPM_EASY[levelNumber];
+        int hardcore = EXPECTED_WPM_HARDCORE[levelNumber];
+        switch (difficulty) {
+            case NORMAL:
+                return easy;
+            case MEDIUM:
+                return (easy + hardcore) / 2;
+            default:
+                return hardcore;
+        }
+    }
+
+    /**
      * Returns whether a free Mega Blast is given when the screen is nearly
      * full. Hardcore gives none.
      *
@@ -153,7 +186,8 @@ public class Level {
     }
 
     /**
-     * Returns whether this level has a boss fight.
+     * Returns whether this level has a boss fight. Every level except the
+     * tutorial ends with one.
      *
      * @return true if this level has a boss
      */

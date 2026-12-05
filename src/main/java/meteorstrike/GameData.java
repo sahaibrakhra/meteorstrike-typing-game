@@ -63,6 +63,9 @@ final class GameData {
         /** Seconds played, best WPM, and WPM and accuracy weighted by time (for the averages). */
         double seconds, bestWpm, wpmTime, accuracyTime;
 
+        /** Starts a session with every total at zero. */
+        Session() {}
+
         /**
          * Average typing speed this session, weighted by time played.
          *
@@ -248,7 +251,16 @@ final class GameData {
      * @return the total
      */
     static int totalBestPoints() {
-        Progress p = progress();
+        return totalBestPoints(progress());
+    }
+
+    /**
+     * Sum of the best score on every level in any player's progress, used when a parent views an account.
+     *
+     * @param p the progress to add up, may be null
+     * @return the total, or 0 if there is no progress
+     */
+    static int totalBestPoints(Progress p) {
         if (p == null) return 0;
         int total = 0;
         for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) total += p.getHighScore(lv);

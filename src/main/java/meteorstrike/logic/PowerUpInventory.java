@@ -18,6 +18,9 @@ public class PowerUpInventory {
     /** Seconds of Slow Time left, or 0 when it is not active. */
     private double slowTimeRemaining;
 
+    /** Creates an empty inventory with no charges and nothing active. */
+    public PowerUpInventory() {}
+
     /**
      * Adds one charge of a power-up, up to the maximum.
      *
@@ -141,7 +144,7 @@ public class PowerUpInventory {
     }
 
     /**
-     * Ends Slow Time early, for when the boss fight starts. Charges are kept.
+     * Ends Slow Time early. Charges are kept.
      */
     public void cancelSlowTime() {
         slowTimeRemaining = 0;

@@ -16,6 +16,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -34,8 +35,10 @@ import meteorstrike.logic.Account;
 import meteorstrike.logic.AccountManager;
 import meteorstrike.logic.Boss;
 import meteorstrike.logic.Credentials;
+import meteorstrike.logic.Difficulty;
 import meteorstrike.logic.HighScoreEntry;
 import meteorstrike.logic.Level;
+import meteorstrike.logic.PlayWindow;
 import meteorstrike.logic.Progress;
 import meteorstrike.logic.Statistics;
 
@@ -55,6 +58,8 @@ final class Screens {
     static int selectedLevel = 1;                 // level shown on the menu planet and preselected on level select
     /** The tutorial animation now playing, so it can be stopped when the screen changes. */
     private static TutorialAnims.Anim tutCur;
+    /** Typed-key handler for the level select screen built last: the number keys pick a planet. */
+    private static Consumer<String> levelKeys;
 
     /** Shown wherever a new password is typed, matching AccountManager.isValidPassword. */
     private static final String PASSWORD_RULE = "Passwords need 6+ characters, at least 1 number and 2 symbols (like !@).";
@@ -76,8 +81,11 @@ final class Screens {
     static void toLogin()          { Main.show(login(), Screens::toMainMenu); }
     /** The player screen (requirement 3.1.5), shown after logging in. */
     static void toMenu()           { Main.show(menu(), Screens::toMainMenu); }
-    /** Shows level select. */
-    static void toLevels()         { Main.show(levels(), Screens::home); }
+    /** Shows level select; the number keys pick a planet, Enter starts it and Esc goes back. */
+    static void toLevels() {
+        Main.show(levels(), Screens::home);
+        Main.typed = levelKeys;               // set after show(), which clears the previous screen's handler
+    }
     /** Shows the stats and settings screen. */
     static void toStats()          { Main.show(stats(), Screens::home); }
     /** Shows the high score tables. */
@@ -106,7 +114,11 @@ final class Screens {
     }
 
     /**
-     * Starts a level, unless the player has used up their play time limit.
+     * Starts a level, unless the player has used up their play time limit or
+     * it is outside the hours a parent allows. Like the time limit, the hours
+     * are checked when a level starts, so a level already being played is
+     * finished and the next one is refused. The hours also cover the playable
+     * tutorial; the time limit does not.
      *
      * @param level the level to play, 0 for the tutorial
      * @param diff  the difficulty index (0 Easy, 1 Normal, 2 Hardcore)
@@ -119,12 +131,37 @@ final class Screens {
                     Ui.btn("OK", Ui.RED, "white", 200, 44, Main::closeOverlay)), null, true);
             return;
         }
+        if (GameData.accounts().isOutsidePlayWindow()) {
+            Account acc = GameData.accounts().getCurrentAccount();
+            PlayWindow w = acc == null ? null : acc.getCredentials().getPlayWindow();
+            home();
+            Main.overlay(Ui.dialog("NOT PLAY TIME",
+                    Ui.lbl("You can play from " + w + ". Come back then!", 16, Ui.BLACK, true),
+                    Ui.btn("OK", Ui.RED, "white", 200, 44, Main::closeOverlay)), null, true);
+            return;
+        }
         if (level >= 1) selectedLevel = level;
         GameScreen g = new GameScreen(level, diff);
         Main.show(g.view(), g::pause);            // Esc pauses during play
         Main.typed = g::onKey;
         Main.onLeave = g::stop;
         g.start();
+    }
+
+    /**
+     * Starts the playable tutorial from the How to Play screen. A player who
+     * is not logged in gets a popup asking them to log in first instead; Enter
+     * or Esc closes it.
+     */
+    static void tryTutorial() {
+        if (GameData.accounts().getCurrentAccount() == null) {
+            Button ok = Ui.btn("OK", Ui.RED, "white", 200, 44, Main::closeOverlay);
+            Main.overlay(Ui.dialog("PLEASE LOGIN FIRST!",
+                    Ui.lbl("Log in to your account to try the tutorial.", 16, Ui.BLACK, true), ok), null, true);
+            Platform.runLater(ok::requestFocus);
+            return;
+        }
+        toGame(Level.TUTORIAL_LEVEL, 0);
     }
 
     // ---------- helpers ----------
@@ -509,28 +546,15 @@ final class Screens {
      * @return the stats screen
      */
     static Parent stats() {
-        String[] names = {"Total points", "Best WPM", "Average WPM", "Accuracy", "Errors", "Words typed",
-                "Time played", "Bosses defeated", "Boosters used"};
         GameData.Session s = GameData.session();
         Statistics st = GameData.stats() == null ? new Statistics() : GameData.stats();
         String[][] vals = {
             {String.format("%,d", s.points), fmt(s.bestWpm), fmt(s.averageWpm()), pct(s.accuracy(), s.seconds > 0),
                 String.valueOf(s.errors), String.valueOf(s.words), GameData.time(s.seconds),
                 String.valueOf(s.bosses), String.valueOf(s.boosters)},
-            {String.format("%,d", GameData.totalBestPoints()), fmt(st.getPeakWpm()), fmt(st.getAverageWpm()),
-                pct(st.getAccuracy(), st.getTimePlayed() > 0), String.valueOf(st.getErrorCount()),
-                String.valueOf(st.getWordsTyped()), GameData.time(st.getTimePlayed()),
-                String.valueOf(st.getBossesDefeated()), String.valueOf(st.getBoostersUsed())}};
-        Label[] v = new Label[names.length];
-        GridPane g = new GridPane();
-        g.setHgap(14);
-        g.setVgap(14);
-        for (int i = 0; i < names.length; i++) {
-            v[i] = Ui.lbl("", 26, Ui.BLACK, true);
-            VBox cell = Ui.panel(Ui.lbl(names[i], 13, "#555555", true), v[i]);
-            cell.setMinWidth(165);
-            g.add(cell, i % 3, i / 3);
-        }
+            lifetimeValues(st, GameData.totalBestPoints())};
+        Label[] v = new Label[STAT_NAMES.length];
+        GridPane g = statGrid(v);
         ToggleGroup tg = new ToggleGroup();
         ToggleButton sb = Ui.toggle("SESSION", tg), l = Ui.toggle("LIFETIME", tg);
         Runnable fill = () -> {
@@ -557,6 +581,43 @@ final class Screens {
                 "Tab: move   Enter: select   Esc: back");
     }
 
+    /** The statistics shown in every stats grid, in the order they are laid out. */
+    private static final String[] STAT_NAMES = {"Total points", "Best WPM", "Average WPM", "Accuracy", "Errors",
+            "Words typed", "Time played", "Bosses defeated", "Boosters used"};
+
+    /**
+     * Builds the three-column grid of stat cells used by the stats screen and the parent's player stats popup.
+     *
+     * @param values gets one empty label per entry in {@link #STAT_NAMES}, for the caller to fill in
+     * @return the grid
+     */
+    private static GridPane statGrid(Label[] values) {
+        GridPane g = new GridPane();
+        g.setHgap(14);
+        g.setVgap(14);
+        for (int i = 0; i < STAT_NAMES.length; i++) {
+            values[i] = Ui.lbl("", 26, Ui.BLACK, true);
+            VBox cell = Ui.panel(Ui.lbl(STAT_NAMES[i], 13, "#555555", true), values[i]);
+            cell.setMinWidth(165);
+            g.add(cell, i % 3, i / 3);
+        }
+        return g;
+    }
+
+    /**
+     * Formats a player's lifetime statistics in the order of {@link #STAT_NAMES}.
+     *
+     * @param st          the player's statistics
+     * @param totalPoints the sum of the player's best score on each level
+     * @return one display value per stat
+     */
+    private static String[] lifetimeValues(Statistics st, int totalPoints) {
+        return new String[]{String.format("%,d", totalPoints), fmt(st.getPeakWpm()), fmt(st.getAverageWpm()),
+                pct(st.getAccuracy(), st.getTimePlayed() > 0), String.valueOf(st.getErrorCount()),
+                String.valueOf(st.getWordsTyped()), GameData.time(st.getTimePlayed()),
+                String.valueOf(st.getBossesDefeated()), String.valueOf(st.getBoostersUsed())};
+    }
+
     /**
      * Formats a typing speed as a whole number.
      *
@@ -576,7 +637,7 @@ final class Screens {
 
     // ---------- level select ----------
     /**
-     * Builds level select.
+     * Builds level select. Planets are picked by clicking or with the number keys (see {@link #levelKeys}).
      *
      * @return the level select screen
      */
@@ -588,21 +649,30 @@ final class Screens {
         Circle[] ring = new Circle[n];
         Node[] icon = new Node[n];
         Label[] st = new Label[n];
+        StackPane[] pick = new StackPane[n];
         Label iTitle = Ui.lbl("", 24, Ui.BLACK, true);
         Label iGoal = Ui.lbl("", 15, Ui.BLACK, false);
         Label iBoss = Ui.lbl("", 15, Ui.BLACK, false);
+        Label iWpm = Ui.lbl("", 15, Ui.BLACK, false);
         Label iBest = Ui.lbl("", 15, Ui.BLACK, false);
         Runnable refresh = () -> {
             for (int i = 0; i < n; i++) {
                 int lv = i + 1;
-                ring[i].setVisible(lv == sel[0]);                                   // red selection ring
+                ring[i].setVisible(lv == sel[0]);                                   // yellow selection ring
                 icon[i].setEffect(lv > unlocked ? new ColorAdjust(0, -1, -0.45, 0) : null);   // locked = greyed out
                 st[i].setText(GameData.isCleared(lv) ? "CLEARED" : (lv <= unlocked ? "UNLOCKED" : "LOCKED"));
             }
             Level lvl = new Level(sel[0]);
             iTitle.setText("Level " + sel[0] + " · " + GameData.name(sel[0]));
             iGoal.setText("Goal: destroy " + lvl.getRequiredAsteroids() + " asteroids");
-            iBoss.setText(lvl.isBossLevel() ? "Boss: " + Boss.DEFAULT_NAME + " (after the goal)" : "Boss: none");
+            iBoss.setText(lvl.isBossLevel() ? "Boss: " + Boss.nameFor(sel[0]) + " (after the goal)" : "Boss: none");
+            // WPM the level expects, then its titan's (Boss.BOSS_WPM_BONUS more), on Easy, Normal and Hardcore
+            StringBuilder wpm = new StringBuilder("WPM, level → titan:");
+            for (Difficulty d : Difficulty.values()) {
+                wpm.append(d == Difficulty.NORMAL ? " " : " · ").append(Main.DIFFS[d.ordinal()]).append(' ')
+                        .append(lvl.getExpectedWpm(d)).append(" → ").append(Boss.getRequiredWpm(sel[0], d));
+            }
+            iWpm.setText(lvl.isBossLevel() ? wpm.toString() : "");
             iBest.setText("Your best: " + String.format("%,d", prog == null ? 0 : prog.getHighScore(sel[0])));
         };
         HBox planets = new HBox(14);
@@ -611,7 +681,7 @@ final class Screens {
             final int lv = i + 1;
             ring[i] = new Circle(GameData.art(lv) == 3 ? 40 : 48);
             ring[i].setFill(Color.TRANSPARENT);
-            ring[i].setStroke(Color.web(Ui.RED));
+            ring[i].setStroke(Color.web(Ui.YELLOW));                // yellow stands out on the red background
             ring[i].setStrokeWidth(6);
             icon[i] = planetIcon(lv, 0.68);
             st[i] = Ui.lbl("", 13, "white", true);
@@ -621,6 +691,7 @@ final class Screens {
             StackPane sp = new StackPane(ring[i], icon[i], num);
             sp.setMinSize(124, 110);
             sp.setCursor(Cursor.HAND);
+            pick[i] = sp;
             sp.setOnMouseClicked(e -> {
                 if (lv <= unlocked) { sel[0] = lv; selectedLevel = lv; refresh.run(); } else Ui.shake(sp);
             });
@@ -631,13 +702,23 @@ final class Screens {
             col.setTranslateY(i % 2 == 1 ? -36 : 0);
             planets.getChildren().add(col);
         }
-        VBox info = Ui.dialog("LEVEL INFO", iTitle, iGoal, iBoss, iBest, Ui.lbl("Difficulty", 15, Ui.BLACK, true), difficultyRow(),
-                Ui.btn("START LEVEL", Ui.RED, "white", 340, 54, () -> toGame(sel[0], Main.difficulty)));
+        Button start = Ui.btn("START LEVEL", Ui.RED, "white", 340, 54, () -> toGame(sel[0], Main.difficulty));
+        VBox info = Ui.dialog("LEVEL INFO", iTitle, iGoal, iBoss, iWpm, iBest, Ui.lbl("Difficulty", 15, Ui.BLACK, true), difficultyRow(),
+                start);
+        Platform.runLater(start::requestFocus);   // so Enter starts the level rather than pressing BACK
         refresh.run();
+        // A number key picks that planet like a click does (a locked one shakes). Typed characters are used,
+        // so both the top row and the number pad work. Enter is left to the focused START LEVEL button: the
+        // Enter that opened this screen still sends its typed character, which must not start a level.
+        levelKeys = ch -> {
+            if (ch.length() != 1 || ch.charAt(0) < '1' || ch.charAt(0) > '0' + n) return;
+            int lv = ch.charAt(0) - '0';
+            if (lv <= unlocked) { sel[0] = lv; selectedLevel = lv; refresh.run(); } else Ui.shake(pick[lv - 1]);
+        };
         HBox center = new HBox(36, planets, info);
         center.setAlignment(Pos.CENTER);
         return wrap(Ui.art(Ui.RED, false), top("CHOOSE A PLANET", Screens::home), center,
-                "Click a planet   Tab / Enter: start   Esc: back");
+                "Click a planet or press 1-" + n + "   Enter: start   Esc: back");
     }
 
     // ---------- tutorial (mini animations) ----------
@@ -651,11 +732,11 @@ final class Screens {
                 "5 · LOGGING IN", "6 · POWER-UPS"};
         String[] caps = {
             "An asteroid falls toward your planet with a word on it. Type the word letter by letter: every correct letter lights up, and the asteroid explodes when you finish. Esc or 0 pauses the game.",
-            "Small asteroids are worth 10 points, medium 50 and big 100. A wrong key loses 5 points. When a round ends your score is saved, and the best scores appear on the High Scores screen.",
+            "Longer words come on bigger asteroids: up to 5 letters is small (10 points), 6 to 8 letters is medium (50) and 9 or more is big (100). Easy gives 0.75x points and Hardcore 1.5x. A wrong key loses 5 points. When a round ends your score is saved, and the best scores appear on the High Scores screen.",
             "If an asteroid reaches the planet, the shield takes damage. The bar at the bottom of the screen turns from green to yellow to red as the shield drops. Lose it all and the level is over.",
-            "Destroy enough asteroids to clear a level and unlock the next planet. There are " + Level.MAX_LEVEL + " planets with harder words and faster asteroids, and a boss waits on the last one. Pick Easy, Normal or Hardcore before you start.",
+            "Destroy enough asteroids to clear a level and unlock the next planet. There are " + Level.MAX_LEVEL + " planets with harder words and faster asteroids, and each one ends with a titan: type fast enough to beat it before it breaks your shield. Titans get tougher on every planet. Pick Easy, Normal or Hardcore before you start.",
             "New here? Press Create Account on the login screen, then log in with your username and password. Your progress and statistics are saved to your account.",
-            "Type a coloured asteroid to earn its power-up. Press 1 for Slow Time (not during the boss fight), 2 to arm Grapeshot (the next word you finish also blows up every asteroid near it), or 3 for Mega Blast (destroys every asteroid on screen)."};
+            "Type a coloured asteroid to earn its power-up. Press 1 for Slow Time (in a titan fight it slows the asteroids falling at you, not the ones you throw), 2 to arm Grapeshot (the next word you finish also blows up every asteroid near it), or 3 for Mega Blast (destroys every asteroid on screen)."};
         int[] step = {0};
         StackPane animBox = new StackPane();
         animBox.setMinSize(TutorialAnims.W, TutorialAnims.H);
@@ -676,7 +757,7 @@ final class Screens {
         };
         Button prev = Ui.btn("< PREV", Ui.BLACK, "white", 140, 44, () -> { if (step[0] > 0) { step[0]--; upd.run(); } });
         Button next = Ui.btn("NEXT >", Ui.BLACK, "white", 140, 44, () -> { if (step[0] < TutorialAnims.COUNT - 1) { step[0]++; upd.run(); } });
-        Button tryIt = Ui.btn("TRY IT!", Ui.RED, "white", 220, 56, () -> toGame(Level.TUTORIAL_LEVEL, 0));
+        Button tryIt = Ui.btn("TRY IT!", Ui.RED, "white", 220, 56, Screens::tryTutorial);
         HBox nav = new HBox(24, prev, tryIt, next);
         nav.setAlignment(Pos.CENTER);
         VBox side = Ui.panel(head, cap, count);
@@ -794,27 +875,28 @@ final class Screens {
             List<String[]> rows = new ArrayList<>();
             for (Account a : am.getAllAccounts()) {
                 Progress p = a.getProgress();
-                int total = 0;
-                for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) total += p.getHighScore(lv);
+                int total = GameData.totalBestPoints(p);
                 Credentials c = a.getCredentials();
                 String limit = c.isPlayTimeLimited()
                         ? c.getPlayTimeLimit() + " min " + c.getPlayTimeLimitPeriod().name().toLowerCase() : "none";
                 rows.add(new String[]{c.getUsername(),
                         "Level " + Math.min(p.getCurrentLevel(), Level.MAX_LEVEL) + " of " + Level.MAX_LEVEL,
-                        String.format("%,d", total), limit});
+                        String.format("%,d", total), limit,
+                        c.getPlayWindow() == null ? "any time" : c.getPlayWindow().toString()});
             }
             t.setItems(FXCollections.observableArrayList(rows));
         };
-        String[] cols = {"Username", "Progress", "Score", "Time limit"};
+        String[] cols = {"Username", "Progress", "Score", "Time limit", "Play hours"};
+        double[] widths = {140, 140, 140, 150, 170};
         for (int i = 0; i < cols.length; i++) {
             final int k = i;
             TableColumn<String[], String> col = new TableColumn<>(cols[i]);
             col.setCellValueFactory(d -> new ReadOnlyStringWrapper(d.getValue()[k]));
-            col.setPrefWidth(i == 3 ? 150 : 140);
+            col.setPrefWidth(widths[i]);
             t.getColumns().add(col);
         }
         t.setPlaceholder(Ui.lbl("No accounts yet", 14, "#555555", true));
-        t.setPrefWidth(580);
+        t.setPrefWidth(750);
         t.setMaxHeight(420);
         Ui.glowOnFocus(t);
         load.run();
@@ -827,9 +909,17 @@ final class Screens {
             msg.setText("");
             action.accept(row[0]);
         };
+        t.setRowFactory(tv -> {                          // double-click a player to see their stats
+            TableRow<String[]> r = new TableRow<>();
+            r.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !r.isEmpty()) playerStats(r.getItem()[0], msg);
+            });
+            return r;
+        });
         VBox side = new VBox(14,
                 Ui.btn("CREATE ACCOUNT", Ui.YELLOW, Ui.BLACK, 300, 46,
                         () -> createAccount(name -> { load.run(); msg.setText("Created " + name + "."); })),
+                Ui.btn("VIEW STATS & PROGRESS", Ui.BLACK, "white", 300, 46, () -> withSelected.accept(user -> playerStats(user, msg))),
                 Ui.btn("RESET PASSWORD", Ui.BLACK, "white", 300, 46, () -> withSelected.accept(user -> resetPassword(user, msg))),
                 Ui.btn("RESET TYPING STATS", Ui.BLACK, "white", 300, 46, () -> withSelected.accept(user ->
                         confirm("Reset typing statistics for " + user + "?", () -> {
@@ -837,6 +927,7 @@ final class Screens {
                             catch (RuntimeException e) { msg.setText(e.getMessage()); }
                         }))),
                 Ui.btn("SET PLAY TIME LIMIT", Ui.BLACK, "white", 300, 46, () -> withSelected.accept(user -> playLimit(user, msg, load))),
+                Ui.btn("SET PLAY HOURS", Ui.BLACK, "white", 300, 46, () -> withSelected.accept(user -> playHours(user, msg, load))),
                 msg);
         Button resetScores = Ui.btn("RESET HIGH SCORES", Ui.RED, "white", 240, 42,
                 () -> confirm("Reset the high scores to their defaults?", () -> {
@@ -852,6 +943,72 @@ final class Screens {
         center.setAlignment(Pos.CENTER);
         center.setPadding(new Insets(10, 30, 10, 100));
         return wrap(Ui.art(Ui.RED, true), topRow, center, "Tab: move   Enter: select   Esc: back");
+    }
+
+    /**
+     * Opens a read-only popup over the parent controls with one player's lifetime typing statistics and
+     * level progress (requirement 3.1.12). The player's own settings are not shown, so nothing here can
+     * change their account, and closing it returns to the parent controls.
+     *
+     * @param user the player's username
+     * @param msg  the label that reports a problem, such as the account no longer existing
+     */
+    private static void playerStats(String user, Label msg) {
+        Account acc;
+        try {
+            acc = findAccount(user);
+        } catch (RuntimeException e) {
+            msg.setText(e.getMessage());
+            return;
+        }
+        if (acc == null) { msg.setText("Couldn't find " + user + "."); return; }
+        Progress p = acc.getProgress();
+        Statistics st = acc.getStatistics() == null ? new Statistics() : acc.getStatistics();
+
+        Label[] v = new Label[STAT_NAMES.length];
+        GridPane g = statGrid(v);
+        String[] vals = lifetimeValues(st, GameData.totalBestPoints(p));
+        for (int i = 0; i < v.length; i++) v[i].setText(vals[i]);
+
+        int cleared = 0;
+        StringBuilder best = new StringBuilder();
+        for (int lv = 1; lv <= Level.MAX_LEVEL; lv++) {
+            if (p != null && p.getCompletedLevels().contains(lv)) cleared++;
+            if (lv > 1) best.append("   ");
+            best.append(GameData.name(lv)).append(' ').append(String.format("%,d", p == null ? 0 : p.getHighScore(lv)));
+        }
+        int level = p == null ? 1 : Math.max(1, Math.min(p.getCurrentLevel(), Level.MAX_LEVEL));
+        String diff = p == null || p.getDifficulty() == null ? Main.DIFFS[0]
+                : Main.DIFFS[Math.min(p.getDifficulty().ordinal(), Main.DIFFS.length - 1)];
+        Label bestLine = Ui.lbl("Best scores: " + best, 14, "#555555", true);
+        bestLine.setWrapText(true);
+        bestLine.setMaxWidth(530);
+        VBox progress = new VBox(8,
+                statRow("Current level", "Level " + level + " · " + GameData.name(level)),
+                statRow("Levels cleared", cleared + " of " + Level.MAX_LEVEL),
+                statRow("Difficulty", diff),
+                bestLine);
+        progress.setMaxWidth(530);
+
+        Button close = Ui.btn("CLOSE", Ui.RED, "white", 200, 44, Main::closeOverlay);
+        Main.overlay(Ui.dialog("STATS · " + user.toUpperCase(),
+                Ui.lbl("Lifetime typing stats", 16, Ui.BLACK, true), g,
+                Ui.lbl("Progress", 16, Ui.BLACK, true), progress, close), null, true);
+        Platform.runLater(close::requestFocus);
+    }
+
+    /**
+     * Finds a player's account by username, ignoring case. Parent only.
+     *
+     * @param user the username to look for
+     * @return the account, or null if there is none with that name
+     * @throws IllegalStateException if a parent is not logged in
+     */
+    private static Account findAccount(String user) {
+        for (Account a : GameData.accounts().getAllAccounts()) {
+            if (a.getCredentials().getUsername().equalsIgnoreCase(user)) return a;
+        }
+        return null;
     }
 
     /**
@@ -913,6 +1070,68 @@ final class Screens {
         minutes.setOnAction(e -> ok.run());
         Main.overlay(Ui.dialog("PLAY TIME LIMIT · " + user.toUpperCase(), minutes, new HBox(6, daily, weekly), err,
                 saveCancelRow(ok)), null, true);
+    }
+
+    /**
+     * Opens the popup where a parent sets the hours of the day a player may
+     * play, by this computer's clock. An end time earlier than the start
+     * crosses midnight. Tab moves between the fields and buttons, and Enter
+     * in either field saves.
+     *
+     * @param user   the player's username
+     * @param msg    the label that reports the result
+     * @param reload refreshes the accounts table afterwards
+     */
+    private static void playHours(String user, Label msg, Runnable reload) {
+        PlayWindow current;
+        try {
+            Account acc = findAccount(user);
+            current = acc == null ? null : acc.getCredentials().getPlayWindow();
+        } catch (RuntimeException e) {
+            msg.setText(e.getMessage());
+            return;
+        }
+        TextField from = Ui.field("From, e.g. 4 PM or 16:00");
+        TextField to = Ui.field("To, e.g. 8 PM or 20:00");
+        if (current != null) {
+            from.setText(PlayWindow.format(current.getStart()));
+            to.setText(PlayWindow.format(current.getEnd()));
+        }
+        Label help = Ui.lbl("Uses this computer's clock. A level already started can be finished.\n"
+                + "For overnight hours, end before you start (e.g. 8 PM to 7 AM).", 12, "#555555", false);
+        Label err = Ui.lbl("", 13, Ui.RED, true);
+        Runnable ok = () -> {
+            PlayWindow w;
+            try {
+                w = new PlayWindow(PlayWindow.parse(from.getText()), PlayWindow.parse(to.getText()));
+            } catch (IllegalArgumentException e) {
+                err.setText(e.getMessage());
+                return;
+            }
+            try {
+                GameData.accounts().setPlayWindow(user, w);
+                Main.closeOverlay();
+                reload.run();
+                msg.setText("Play hours set to " + w + " (" + user + ").");
+            } catch (RuntimeException e) {
+                err.setText(e.getMessage());
+            }
+        };
+        Runnable anyTime = () -> {
+            try {
+                GameData.accounts().setPlayWindow(user, null);
+                Main.closeOverlay();
+                reload.run();
+                msg.setText("Play hours removed (" + user + ").");
+            } catch (RuntimeException e) {
+                err.setText(e.getMessage());
+            }
+        };
+        from.setOnAction(e -> ok.run());
+        to.setOnAction(e -> ok.run());
+        Main.overlay(Ui.dialog("PLAY HOURS · " + user.toUpperCase(), from, to, help, err,
+                saveCancelRow(ok), Ui.btn("ALLOW ANY TIME", Ui.YELLOW, Ui.BLACK, 336, 44, anyTime)), null, true);
+        Platform.runLater(from::requestFocus);
     }
 
     /**

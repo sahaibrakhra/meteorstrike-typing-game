@@ -36,14 +36,17 @@ public class Main extends Application {
     /** The logged-in player's name, shown on screens. */
     static String user = "player";
     /** What Esc does on the current screen. */
-    static Runnable back;               // what Esc does on the current screen
+    static Runnable back;
     /** Receives typed characters during gameplay. */
-    static Consumer<String> typed;      // receives typed characters (gameplay only)
+    static Consumer<String> typed;
     /** Cleanup to run when the current screen is replaced. */
-    static Runnable onLeave;            // cleanup when the current screen is replaced
+    static Runnable onLeave;
 
     /** The game window. */
     private static Stage stage;
+
+    /** Creates the application; JavaFX does this once at startup and then calls {@link #start(Stage)}. */
+    public Main() {}
     /** The current screen, and the popups shown on top of it. */
     private static StackPane content, overlays;
 

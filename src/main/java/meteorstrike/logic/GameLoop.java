@@ -21,7 +21,8 @@ import java.util.Random;
  *
  * <p>Power-ups are earned by typing a coloured power-up asteroid (FR 10) and
  * are held in a {@link PowerUpInventory}. Keys: 1 = Slow Time, 2 = Grapeshot,
- * 3 = Mega Blast. Slow Time works everywhere except during a boss fight.
+ * 3 = Mega Blast. Slow Time works everywhere; in a boss fight it only slows
+ * asteroids falling at the planet, not the ones flying at the boss.
  * Grapeshot arms an area blast: the next asteroid typed also destroys every
  * asteroid within {@link PowerUp#GRAPESHOT_RADIUS} of it.</p>
  *
@@ -67,7 +68,7 @@ public class GameLoop {
      * During the boss fight asteroids are the player's ammunition, so they
      * spawn this much more often (0.5 means twice as often).
      */
-    public static final double BOSS_FIGHT_SPAWN_FACTOR = 0.8;
+    public static final double BOSS_FIGHT_SPAWN_FACTOR = 0.6;
 
     /** During the boss fight, new asteroids fall this much faster on every difficulty. */
     public static final double BOSS_FIGHT_SPEED_FACTOR = 1.15;
@@ -82,6 +83,13 @@ public class GameLoop {
     /** Seconds after a free Mega Blast before another can be given. */
     public static final double PITY_COOLDOWN_SECONDS = 20.0;
 
+    /**
+     * Fewest falling asteroids kept on screen during the boss fight, so a
+     * fast typist always has ammunition and the titan's WPM target is reachable.
+     * Capped by the level's on-screen limit.
+     */
+    public static final int BOSS_FIGHT_MIN_ON_SCREEN = 3;
+
     /** Where the boss sits, in pixels from the top of the screen. */
     public static final double BOSS_Y = 120.0;
 
@@ -94,7 +102,7 @@ public class GameLoop {
     /** The word source for new asteroids. */
     private final WordBank wordBank;
 
-    /** Random numbers for spawn position, size and power-ups. */
+    /** Random numbers for spawn position and power-ups. */
     private final Random random;
 
     /** The score, typing speed and errors for this attempt. */
@@ -212,13 +220,13 @@ public class GameLoop {
         this.screenWidth = screenWidth;
         this.planetY = planetY;
         this.random = random;
-        this.score = new Score();
+        this.score = new Score(difficulty.getPointMultiplier());
         this.asteroidSpeed = level.getBaseSpeed() * level.getDifficultyMultiplier(difficulty);
         this.maxOnScreen = level.getMaxOnScreen(difficulty);
         this.minOnScreen = level.getMinOnScreen(difficulty);
         this.powerUpChance = level.getPowerUpChance(difficulty);
         this.pityEnabled = level.givesPityMegaBlast(difficulty);
-        this.boss = level.isBossLevel() ? new Boss(difficulty, screenWidth / 2, BOSS_Y) : null;
+        this.boss = level.isBossLevel() ? new Boss(level.getLevelNumber(), difficulty, screenWidth / 2, BOSS_Y) : null;
         restart();
     }
 
@@ -300,9 +308,8 @@ public class GameLoop {
 
     /**
      * Uses the power-up bound to a number key (1 Slow Time, 2 Grapeshot,
-     * 3 Mega Blast). A power-up is not spent if it cannot be used right now
-     * (Slow Time during a boss fight), if Slow Time is already running, or if
-     * Grapeshot is already armed.
+     * 3 Mega Blast). A power-up is not spent if it cannot be used right now,
+     * if Slow Time is already running, or if Grapeshot is already armed.
      *
      * @param key the number key pressed, 1 to 3
      * @return true if a power-up was used
@@ -389,8 +396,9 @@ public class GameLoop {
             spawnAsteroid();
             spawnTimer -= interval;
         }
-        // Keep the screen busy on harder difficulties
-        while (getFallingCount() < minOnScreen && needsMoreAsteroids()) {
+        // Keep the screen busy on harder difficulties, and always stocked in the boss fight
+        int floor = bossFightActive ? Math.max(minOnScreen, Math.min(maxOnScreen, BOSS_FIGHT_MIN_ON_SCREEN)) : minOnScreen;
+        while (getFallingCount() < floor && needsMoreAsteroids()) {
             spawnAsteroid();
             spawnTimer = 0;
         }
@@ -509,15 +517,15 @@ public class GameLoop {
     }
 
     /**
-     * Creates one asteroid at the top of the screen with a random word,
-     * size, x position and, sometimes, a power-up.
+     * Creates one asteroid at the top of the screen with a random word, a
+     * size that matches the word's length, a random x position and,
+     * sometimes, a power-up.
      */
     private void spawnAsteroid() {
         String word = level.isTutorial()
                 ? Level.TUTORIAL_WORD
                 : wordBank.getRandomWord(level.getWordTier());
-        AsteroidSize[] sizes = AsteroidSize.values();
-        AsteroidSize size = sizes[random.nextInt(sizes.length)];
+        AsteroidSize size = AsteroidSize.forWord(word);
         double usableWidth = Math.max(0, screenWidth - 2 * SPAWN_MARGIN);
         double x = usableWidth > 0 ? SPAWN_MARGIN + random.nextDouble() * usableWidth : screenWidth / 2;
         asteroidsSpawned++;
@@ -575,13 +583,14 @@ public class GameLoop {
     }
 
     /**
-     * Sets every asteroid's speed to match Slow Time, so it starts and ends
-     * for all of them at once.
+     * Sets every falling asteroid's speed to match Slow Time, so it starts and
+     * ends for all of them at once. Asteroids flying at the boss always keep
+     * full speed, so Slow Time never delays damage to the boss.
      */
     private void applySpeedMultiplier() {
         double multiplier = powerUps.getSpeedMultiplier();
         for (Asteroid asteroid : asteroids) {
-            asteroid.setSpeedMultiplier(multiplier);
+            asteroid.setSpeedMultiplier(asteroid.isRedirected() ? 1.0 : multiplier);
         }
     }
 
@@ -731,17 +740,14 @@ public class GameLoop {
     }
 
     /**
-     * Checks whether a power-up can be used or spawned right now. Slow Time
-     * is turned off once the boss fight starts; the others always work.
+     * Checks whether a power-up can be used or spawned right now. Every
+     * power-up works on every level, including during the boss fight.
      *
      * @param powerUp the power-up to check
      * @return true if it is allowed now
      */
     public boolean canUsePowerUp(PowerUp powerUp) {
         if (powerUp == null || powerUp == PowerUp.NONE) {
-            return false;
-        }
-        if (powerUp == PowerUp.SLOW_TIME && bossFightActive) {
             return false;
         }
         return powerUp.canSpawnOn(level.isBossLevel());
@@ -829,9 +835,6 @@ public class GameLoop {
             if (thresholdReached) {
                 bossFightActive = true;
                 boss.reset();
-                // Slow Time stops when the boss fight starts
-                powerUps.cancelSlowTime();
-                applySpeedMultiplier();
             }
         } else if (boss.isDefeated()) {
             state = GameState.LEVEL_CLEARED;

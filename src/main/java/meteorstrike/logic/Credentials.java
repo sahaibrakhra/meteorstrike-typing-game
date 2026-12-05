@@ -1,6 +1,7 @@
 package meteorstrike.logic;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 
 /**
@@ -42,6 +43,9 @@ public class Credentials {
 
     /** The date the current day or week started, as yyyy-mm-dd */
     private String playTimePeriodStart;
+
+    /** The hours of the day this account may play, or null to allow any time */
+    private PlayWindow playWindow;
 
     /**
      * Creates credentials for a new account. Parental controls and the
@@ -200,6 +204,34 @@ public class Credentials {
     public int getPlayTimeUsed(LocalDate today) {
         startNewPeriodIfNeeded(today);
         return playTimeUsedSeconds;
+    }
+
+    /**
+     * Gets the hours of the day this account may play.
+     *
+     * @return the allowed window, or null if play is allowed at any time
+     */
+    public PlayWindow getPlayWindow() {
+        return playWindow;
+    }
+
+    /**
+     * Sets the hours of the day this account may play.
+     *
+     * @param window the allowed window, or null to allow play at any time
+     */
+    public void setPlayWindow(PlayWindow window) {
+        this.playWindow = window;
+    }
+
+    /**
+     * Checks whether this account may play at a time of day.
+     *
+     * @param now the local time to check
+     * @return true if no window is set or now is inside it
+     */
+    public boolean isPlayAllowedAt(LocalTime now) {
+        return playWindow == null || playWindow.allows(now);
     }
 
     /**

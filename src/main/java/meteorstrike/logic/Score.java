@@ -24,6 +24,9 @@ public class Score {
     /** WPM is reported as 0 until this many seconds pass, to avoid huge early spikes. */
     private static final double MIN_SECONDS_FOR_WPM = 1.0;
 
+    /** What asteroid points are multiplied by, from the difficulty. */
+    private final double pointMultiplier;
+
     /** The current score. Never negative. */
     private int currentScore;
 
@@ -40,7 +43,45 @@ public class Score {
     private double elapsedSeconds;
 
     /**
-     * Awards points for a destroyed asteroid based on its size (FR 80-82).
+     * Creates a score that awards each asteroid's full points.
+     */
+    public Score() {
+        this(1.0);
+    }
+
+    /**
+     * Creates a score whose asteroid points are multiplied by the given
+     * amount, such as a difficulty's point multiplier. The wrong-key penalty
+     * is not multiplied.
+     *
+     * @param pointMultiplier what asteroid points are multiplied by
+     * @throws IllegalArgumentException if pointMultiplier is not positive
+     */
+    public Score(double pointMultiplier) {
+        if (!(pointMultiplier > 0)) {
+            throw new IllegalArgumentException("pointMultiplier must be positive");
+        }
+        this.pointMultiplier = pointMultiplier;
+    }
+
+    /**
+     * Returns the points a destroyed asteroid of this size is worth here,
+     * after the multiplier, rounded to the nearest whole point.
+     *
+     * @param size the asteroid's size
+     * @return the points awarded
+     * @throws IllegalArgumentException if size is null
+     */
+    public int pointsFor(AsteroidSize size) {
+        if (size == null) {
+            throw new IllegalArgumentException("size must not be null");
+        }
+        return (int) Math.round(size.getPoints() * pointMultiplier);
+    }
+
+    /**
+     * Awards points for a destroyed asteroid based on its size (FR 80-82),
+     * times the point multiplier.
      *
      * @param size the size of the destroyed asteroid
      * @throws IllegalArgumentException if size is null
@@ -49,7 +90,7 @@ public class Score {
         if (size == null) {
             throw new IllegalArgumentException("size must not be null");
         }
-        currentScore += size.getPoints();
+        currentScore += pointsFor(size);
         asteroidsDestroyed++;
     }
 

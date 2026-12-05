@@ -1,12 +1,28 @@
 package meteorstrike.logic;
 
-// Import map for HEALTH_BY_DIFFICULTY
-import java.util.Map;
-
 /**
- * Represents the end-of-level boss (issue #12). A boss spawns on boss level (level 5)
- * after the player destroys the required threshold of asteroids, attacks the
- * planet on a fixed cooldown, and takes damage from redirected asteroids.
+ * Represents the titan that ends every level (issue #12). A titan spawns
+ * after the player destroys the level's required threshold of asteroids,
+ * attacks the planet on a fixed cooldown, and takes damage from redirected
+ * asteroids (one point per letter).
+ *
+ * <p>Each level's titan is tuned to a target typing speed for the boss phase.
+ * The titan breaks a full {@value #FIGHT_ATTACKS}-bar shield in
+ * {@value #FIGHT_ATTACKS} attacks, so the player has
+ * {@code FIGHT_ATTACKS * attackInterval} seconds to deal its health in
+ * letters. Its health is the number of letters a player typing at the target
+ * WPM (five letters per word) types in that time. The target is the
+ * level's own expected WPM ({@link Level#getExpectedWpm(Difficulty)}) plus
+ * {@value #BOSS_WPM_BONUS}, on every difficulty:</p>
+ *
+ * <pre>
+ * Level  Titan          Easy  Normal  Hardcore   (WPM needed in the boss phase)
+ *   1    Moon Titan      18     25       32
+ *   2    Mars Titan      21     31       41
+ *   3    Saturn Titan    24     37       50
+ *   4    Neptune Titan   26     42       59
+ *   5    Titan King      28     48       68
+ * </pre>
  *
  * <p>Screen coordinates follow the JavaFX convention: x grows to the right and
  * y grows downward. This class has no JavaFX dependencies.</p>
@@ -15,21 +31,25 @@ import java.util.Map;
  */
 public class Boss {
 
-    /** Default name of the Level 5 boss. */
-    public static final String DEFAULT_NAME = "Mars Titan";
+    /** Display name of each level's titan, indexed by level number (0, the tutorial, has none). */
+    private static final String[] NAMES = {
+        null, "Moon Titan", "Mars Titan", "Saturn Titan", "Neptune Titan", "Titan King"
+    };
 
-    /** Starting health points mapped by game difficulty. */
-    public static final Map<Difficulty, Integer> HEALTH_BY_DIFFICULTY = Map.of(
-            Difficulty.NORMAL, 40,
-            Difficulty.MEDIUM, 55,
-            Difficulty.HARDCORE, 70
-    );
+    /** How much faster than the rest of its level a titan needs the player to type, in WPM. */
+    public static final int BOSS_WPM_BONUS = 12;
 
-    /** Time in seconds between boss attacks on the planet. Tuned so the fight can be won at about 30 WPM. */
-    public static final double DEFAULT_ATTACK_INTERVAL_SECONDS = 12.0;
+    /** Time in seconds between titan attacks on the planet. */
+    public static final double DEFAULT_ATTACK_INTERVAL_SECONDS = 10.0;
 
-    /** Default damage dealt to the planet per boss attack (one shield bar, like a big asteroid). */
+    /** Default damage dealt to the planet per titan attack (one shield bar, like a big asteroid). */
     public static final int DEFAULT_ATTACK_DAMAGE = 1;
+
+    /** Attacks a titan needs to break a full planet shield; sets the length of the fight. */
+    public static final int FIGHT_ATTACKS = 5;
+
+    /** Letters in one typed word, the usual WPM convention (matches Score). */
+    private static final double LETTERS_PER_WORD = 5.0;
 
     // Instance fields
     /** The boss's display name. */
@@ -50,15 +70,17 @@ public class Boss {
     private double yPos;
 
     /**
-     * Creates a boss scaled to the given difficulty at the specified position.
+     * Creates the titan for a level, scaled to the given difficulty, at the
+     * specified position.
      *
-     * @param difficulty the active game difficulty
-     * @param x          horizontal center position in pixels
-     * @param y          vertical center position in pixels
-     * @throws IllegalArgumentException if difficulty is null
+     * @param levelNumber the level being played (1 to {@link Level#MAX_LEVEL})
+     * @param difficulty  the active game difficulty
+     * @param x           horizontal center position in pixels
+     * @param y           vertical center position in pixels
+     * @throws IllegalArgumentException if the level has no titan or difficulty is null
      */
-    public Boss(Difficulty difficulty, double x, double y) {
-        this(DEFAULT_NAME, getStartingHealthFor(difficulty),
+    public Boss(int levelNumber, Difficulty difficulty, double x, double y) {
+        this(nameFor(levelNumber), getStartingHealthFor(levelNumber, difficulty),
                 DEFAULT_ATTACK_INTERVAL_SECONDS, DEFAULT_ATTACK_DAMAGE, x, y);
     }
 
@@ -98,17 +120,56 @@ public class Boss {
     }
 
     /**
-     * Returns the starting health defined for a given difficulty.
+     * Returns the name of a level's titan.
      *
-     * @param difficulty the chosen difficulty
-     * @return starting health points (40 Normal, 55 Medium, 70 Hardcore)
-     * @throws IllegalArgumentException if difficulty is null or unmapped
+     * @param levelNumber the level (1 to {@link Level#MAX_LEVEL})
+     * @return the titan's display name, such as "Moon Titan"
+     * @throws IllegalArgumentException if the level has no titan
      */
-    public static int getStartingHealthFor(Difficulty difficulty) {
-        if (difficulty == null || !HEALTH_BY_DIFFICULTY.containsKey(difficulty)) {
-            throw new IllegalArgumentException("Unknown or null difficulty: " + difficulty);
+    public static String nameFor(int levelNumber) {
+        requireTitanLevel(levelNumber);
+        return NAMES[levelNumber];
+    }
+
+    /**
+     * Returns the typing speed a player needs during the boss phase to beat
+     * a level's titan before it breaks a full shield: the level's expected
+     * WPM on that difficulty plus {@value #BOSS_WPM_BONUS}.
+     *
+     * @param levelNumber the level (1 to {@link Level#MAX_LEVEL})
+     * @param difficulty  the chosen difficulty
+     * @return the target speed in words per minute
+     * @throws IllegalArgumentException if the level has no titan or difficulty is null
+     */
+    public static int getRequiredWpm(int levelNumber, Difficulty difficulty) {
+        requireTitanLevel(levelNumber);
+        return new Level(levelNumber).getExpectedWpm(difficulty) + BOSS_WPM_BONUS;
+    }
+
+    /**
+     * Returns a titan's starting health: the letters a player typing at the
+     * required WPM types before the titan's attacks break a full shield.
+     *
+     * @param levelNumber the level (1 to {@link Level#MAX_LEVEL})
+     * @param difficulty  the chosen difficulty
+     * @return starting health points
+     * @throws IllegalArgumentException if the level has no titan or difficulty is null
+     */
+    public static int getStartingHealthFor(int levelNumber, Difficulty difficulty) {
+        double fightMinutes = FIGHT_ATTACKS * DEFAULT_ATTACK_INTERVAL_SECONDS / 60.0;
+        return (int) Math.round(getRequiredWpm(levelNumber, difficulty) * LETTERS_PER_WORD * fightMinutes);
+    }
+
+    /**
+     * Rejects a level with no titan (the tutorial or a number out of range).
+     *
+     * @param levelNumber the level number to check
+     * @throws IllegalArgumentException if the level has no titan
+     */
+    private static void requireTitanLevel(int levelNumber) {
+        if (levelNumber <= Level.TUTORIAL_LEVEL || levelNumber > Level.MAX_LEVEL) {
+            throw new IllegalArgumentException("Level " + levelNumber + " has no titan");
         }
-        return HEALTH_BY_DIFFICULTY.get(difficulty);
     }
 
     /**
@@ -182,37 +243,65 @@ public class Boss {
         this.yPos = y;
     }
 
-    /** @return the boss's display name */
+    /**
+     * Returns the titan's display name.
+     *
+     * @return the titan's display name
+     */
     public String getName() {
         return name;
     }
 
-    /** @return current health points remaining */
+    /**
+     * Returns the health the titan has left.
+     *
+     * @return current health points remaining
+     */
     public int getCurrentHealth() {
         return currentHealth;
     }
 
-    /** @return maximum starting health points */
+    /**
+     * Returns the health the titan started with.
+     *
+     * @return maximum starting health points
+     */
     public int getMaxHealth() {
         return maxHealth;
     }
 
-    /** @return shield damage dealt per boss attack */
+    /**
+     * Returns how much shield one attack takes.
+     *
+     * @return shield damage dealt per titan attack
+     */
     public int getAttackDamage() {
         return attackDamage;
     }
 
-    /** @return seconds remaining until the next attack */
+    /**
+     * Returns the time until the titan attacks again.
+     *
+     * @return seconds remaining until the next attack
+     */
     public double getAttackCooldownRemaining() {
         return attackCooldownRemaining;
     }
 
-    /** @return horizontal center position in pixels */
+    /**
+     * Returns the titan's horizontal position.
+     *
+     * @return horizontal center position in pixels
+     */
     public double getX() {
         return xPos;
     }
 
-    /** @return vertical center position in pixels */
+    /**
+     * Returns the titan's vertical position.
+     *
+     * @return vertical center position in pixels
+     */
     public double getY() {
         return yPos;
     }

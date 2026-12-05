@@ -78,6 +78,14 @@ public class Progress {
     }
 
     /**
+     * Clears the player's best score on every level. Level progress,
+     * difficulty, and settings are kept.
+     */
+    public void clearHighScores() {
+        levelHighScores.clear();
+    }
+
+    /**
      * Gets the player's difficulty.
      *
      * @return the difficulty
@@ -132,6 +140,9 @@ public class Progress {
 
         /** Whether background music is on */
         private boolean musicEnabled = true;
+
+        /** Creates settings with sound effects and music on. */
+        public Settings() {}
 
         /**
          * Checks if sound effects are on.

@@ -316,7 +316,7 @@ public class AccountManagerTest {
 
     /**
      * Checks that a parent resetting statistics does not lose the logged
-     * in player's unsaved progress.
+     * in player's unsaved level progress.
      */
     @Test
     public void parentEditKeepsUnsavedProgress() {
@@ -324,15 +324,39 @@ public class AccountManagerTest {
         manager.createAccount("turtle", PASS, true);
         manager.login("turtle", PASS);
         manager.getCurrentAccount().getStatistics().recordSession(1, 40.0, 90.0, 2, 30, 60);
-        manager.getCurrentAccount().getProgress().addHighScore(1, 700);
+        manager.getCurrentAccount().getProgress().unlockNextLevel();
 
         manager.loginParent("teacher123");
         manager.resetStatistics("turtle");
 
         Account saved = repo.loadAccount("turtle");
-        assertEquals(700, saved.getProgress().getHighScore(1));
+        assertEquals(2, saved.getProgress().getCurrentLevel());
         assertEquals(0, saved.getStatistics().getWordsTyped());
         assertEquals(0, manager.getCurrentAccount().getStatistics().getWordsTyped());
+    }
+
+    /**
+     * Checks that resetting statistics also clears the player's best score
+     * on each level, so their total points go back to 0, while completed
+     * levels are kept.
+     */
+    @Test
+    public void resetStatisticsClearsLevelBestScores() {
+        becomeParent();
+        manager.createAccount("turtle", PASS, true);
+        Account account = repo.loadAccount("turtle");
+        account.getProgress().addHighScore(1, 700);
+        account.getProgress().addHighScore(2, 450);
+        account.getProgress().unlockNextLevel();
+        repo.saveAccount(account);
+
+        manager.resetStatistics("turtle");
+
+        Account saved = repo.loadAccount("turtle");
+        assertEquals(0, saved.getProgress().getHighScore(1));
+        assertEquals(0, saved.getProgress().getHighScore(2));
+        assertTrue(saved.getProgress().getCompletedLevels().contains(1));
+        assertEquals(2, saved.getProgress().getCurrentLevel());
     }
 
     /**

@@ -1,6 +1,7 @@
 package meteorstrike.logic;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -293,7 +294,8 @@ public class AccountManager {
     }
 
     /**
-     * Resets all statistics for an account with parental controls.
+     * Resets all statistics for an account with parental controls, including
+     * the player's best score on each level. Level progress is kept.
      * Parent only.
      *
      * @param username the account to reset
@@ -305,6 +307,7 @@ public class AccountManager {
         requireParent();
         Account account = controlledAccount(username);
         account.getStatistics().reset();
+        account.getProgress().clearHighScores();
         dataRepo.saveAccount(account);
     }
 
@@ -325,6 +328,23 @@ public class AccountManager {
         account.getCredentials().setPlayTimeLimit(minutes);
         account.getCredentials().setPlayTimeLimited(minutes > 0);
         account.getCredentials().setPlayTimeLimitPeriod(period);
+        dataRepo.saveAccount(account);
+    }
+
+    /**
+     * Sets the hours of the day an account may play, checked against the
+     * computer's local time. Parent only.
+     *
+     * @param username the account to change
+     * @param window the allowed hours, or null to allow play at any time
+     * @throws IllegalStateException if a parent is not logged in
+     * @throws IllegalArgumentException if the account does not exist or
+     *         does not have parental controls
+     */
+    public void setPlayWindow(String username, PlayWindow window) {
+        requireParent();
+        Account account = controlledAccount(username);
+        account.getCredentials().setPlayWindow(window);
         dataRepo.saveAccount(account);
     }
 
@@ -395,6 +415,27 @@ public class AccountManager {
         }
         Credentials credentials = currentAccount.getCredentials();
         return credentials.getPlayTimeUsed(today) >= credentials.getPlayTimeLimit() * 60;
+    }
+
+    /**
+     * Checks if the current player is outside the hours a parent allows
+     * right now, by the computer's local time.
+     *
+     * @return true if a window is set and the time now is outside it
+     */
+    public boolean isOutsidePlayWindow() {
+        return isOutsidePlayWindow(LocalTime.now());
+    }
+
+    /**
+     * Checks if the current player is outside the hours a parent allows at
+     * the given time of day.
+     *
+     * @param now the local time to check
+     * @return true if a window is set and now is outside it
+     */
+    public boolean isOutsidePlayWindow(LocalTime now) {
+        return currentAccount != null && !currentAccount.getCredentials().isPlayAllowedAt(now);
     }
 
     /**

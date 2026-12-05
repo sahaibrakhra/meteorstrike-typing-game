@@ -212,6 +212,15 @@ public class Asteroid {
     }
 
     /**
+     * Gets the Slow Time multiplier currently applied to this asteroid.
+     *
+     * @return 1.0 at normal speed, less while slowed
+     */
+    public double getSpeedMultiplier() {
+        return speedMultiplier;
+    }
+
+    /**
      * Returns the distance from this asteroid to a point, for the Grapeshot
      * radius check.
      *

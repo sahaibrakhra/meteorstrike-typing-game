@@ -37,6 +37,8 @@ final class TutorialAnims {
         final Pane pane = new Pane();
         /** Drives the animation, or null before it is built. */
         Timeline tl;
+        /** Creates an empty animation; its picture and timeline are added when it is built. */
+        Anim() {}
         /** Starts or resumes the animation. */
         void play() { if (tl != null) tl.play(); }
         /** Stops the animation. */

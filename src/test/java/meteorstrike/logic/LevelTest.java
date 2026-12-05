@@ -30,20 +30,18 @@ public class LevelTest {
         assertEquals(2, level.getLevelNumber());
     }
 
-    /** Level 5 is the only boss level. */
+    /** Every level from 1 to 5 ends with a boss. */
     @Test
-    public void levelFiveIsBossLevel() {
-        Level level = new Level(5);
-        assertTrue(level.isBossLevel());
+    public void everyPlanetLevelIsBossLevel() {
+        for (int i = 1; i <= Level.MAX_LEVEL; i++) {
+            assertTrue(new Level(i).isBossLevel(), "Level " + i + " should have a boss");
+        }
     }
 
-    /** Levels 0 to 4 have no boss. */
+    /** The tutorial has no boss. */
     @Test
-    public void otherLevelsHaveNoBoss() {
-        for (int i = 0; i <= 4; i++) {
-            Level level = new Level(i);
-            assertFalse(level.isBossLevel(), "Level " + i + " should not have a boss");
-        }
+    public void tutorialHasNoBoss() {
+        assertFalse(new Level(Level.TUTORIAL_LEVEL).isBossLevel());
     }
 
     /** Level 0 is the tutorial and uses word tier 0. */
