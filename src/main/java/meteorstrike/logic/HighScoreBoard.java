@@ -99,6 +99,8 @@ public class HighScoreBoard {
      * Changes a player's name on every level's scores, used when a player
      * changes their username. Default scores are not changed.
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @param oldName the old username
      * @param newName the new username
      */
@@ -116,6 +118,8 @@ public class HighScoreBoard {
     /**
      * Sorts a list from highest to lowest score and removes anything
      * past the top 10.
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param levelList the list to sort and trim
      */

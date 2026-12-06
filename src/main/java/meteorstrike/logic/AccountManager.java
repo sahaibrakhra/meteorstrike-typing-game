@@ -65,6 +65,8 @@ public class AccountManager {
      * Checks if a password follows the password rules: at least 6
      * characters, at least 2 special characters, and at least 1 number.
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @param pass the password to check
      * @return true if the password follows the rules
      */
@@ -168,6 +170,8 @@ public class AccountManager {
      * Creates and saves a new account. Once a parental password exists,
      * only a parent can create accounts. Parental controls can only be
      * turned on after a parental password has been set.
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param user the new username
      * @param pass the new password
@@ -286,6 +290,8 @@ public class AccountManager {
      * Changes the current player's username. The old username stops
      * working and the player's high scores move to the new name. Players
      * with parental controls need a parent to do this.
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param currentPass the player's current password, as a check
      * @param newUsername the new username
@@ -546,6 +552,8 @@ public class AccountManager {
      * Gets an account with parental controls for a parent to change. If it
      * is the account that is logged in, the logged in copy is used so
      * unsaved progress is not lost.
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param username the account to get
      * @return the account

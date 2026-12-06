@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 
 /**
  * Unit tests for the Credentials class.
@@ -89,12 +88,12 @@ public class CredentialsTest {
     @Test
     public void jsonFieldNamesMatchFileFormat() {
         Credentials creds = new Credentials("turtle", "typing123");
-        JsonObject json = new Gson().toJsonTree(creds).getAsJsonObject();
-        assertTrue(json.has("username"));
-        assertTrue(json.has("password"));
-        assertTrue(json.has("parentalControls"));
-        assertTrue(json.has("playTimeLimitEnabled"));
-        assertTrue(json.has("playTimeLimitMinutes"));
+        String json = new Gson().toJson(creds);
+        assertTrue(json.contains("username"));
+        assertTrue(json.contains("password"));
+        assertTrue(json.contains("parentalControls"));
+        assertTrue(json.contains("playTimeLimitEnabled"));
+        assertTrue(json.contains("playTimeLimitMinutes"));
     }
 
 

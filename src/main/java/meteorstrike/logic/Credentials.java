@@ -237,6 +237,8 @@ public class Credentials {
     /**
      * Starts the count over if a new day or week has begun.
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @param today today's date
      */
     private void startNewPeriodIfNeeded(LocalDate today) {
