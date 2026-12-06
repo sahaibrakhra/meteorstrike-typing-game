@@ -8,35 +8,27 @@ import java.util.Random;
 
 /**
  * Runs one level of the game. Each frame the UI calls {@link #tick(double)},
- * which spawns new asteroids over time, moves every asteroid, applies damage
- * to the planet, and checks whether the level is won or lost. Every key the
+ * which spawns new asteroids, moves every asteroid onscreen, processes damage delt to planet, 
+ * and checks whether the level is won or lost. Every key the
  * player presses goes to {@link #handleKey(char)}: letters type the word on
  * the targeted asteroid, keys 1 to 3 use a power-up, and 0 pauses.
  *
- * <p>The player does not steer anything. They act by typing, so "moving" in
- * this game means locking onto an asteroid and typing its word before it
- * reaches the planet. Typing the first letter of a word locks onto the
- * asteroid closest to the planet that starts with that letter. The lock stays
- * until the word is finished or the asteroid hits the planet.</p>
- *
- * <p>Power-ups are earned by typing a coloured power-up asteroid (FR 10) and
- * are held in a {@link PowerUpInventory}. Keys: 1 = Slow Time, 2 = Grapeshot,
- * 3 = Mega Blast. Slow Time works everywhere; in a boss fight it only slows
- * asteroids falling at the planet, not the ones flying at the boss.
+ * <p>Power-ups can be obtained by destroying special asteroids that emit a coloured 
+ * glow. Attained power charges  are held in a {@link PowerUpInventory}. 
+ * Keys: 1 = Slow Time, 2 = Grapeshot, 3 = Mega Blast. Slow Time merely slows 
+ * the rate of fall of all on screen asteroids.
  * Grapeshot arms an area blast: the next asteroid typed also destroys every
- * asteroid within {@link PowerUp#GRAPESHOT_RADIUS} of it.</p>
+ * asteroid within {@link PowerUp#GRAPESHOT_RADIUS} of it. Megablast is a screen wipe.</p>
  *
  * <p>The level is won when enough asteroids are destroyed and lost when the
- * planet's shield reaches zero (FR 8, 13). Asteroids fall faster and spawn
- * more often as the player destroys more of them (FR 4). Key 0 pauses and
- * resumes (FR 23). The tutorial cannot be lost, because the planet takes no
- * damage there (FR 51).</p>
+ * planet's shield reaches zero (FR 8, 13). Asteroids fall faster on higher levels 
+ * and also fall faster as you destroy asteroids within a level. 
+ * Asteroids density increases with difficulty.</p>
  *
- * <p>On a boss level, reaching the threshold starts a fight with a
- * {@link Boss} instead of ending the level (FR 8, 14, 119). From then on,
- * typed asteroids fly to the boss and damage it instead of exploding. The
- * boss attacks the planet on its own timer (FR 123), and the level is cleared
- * when the boss is defeated (FR 124).</p>
+ * <p>Every level ends with a {@link Boss}. During the boss phase,
+ * typed asteroids are redirected to the boss and deal damage. The
+ * boss attacks the planet off cooldown, and the level is won 
+ * when the boss is defeated.</p>
  *
  * <p>This class is the GameEngine from the class diagram: it has no JavaFX
  * dependencies, so the UI's AnimationTimer only needs to pass in the time
@@ -46,13 +38,13 @@ import java.util.Random;
  */
 public class GameLoop {
 
-    /** Asteroids spawn at least this far from the left and right edges, in pixels. */
+    /** Asteroids spawn at least this far from the left and right edges (px). This ensures no word cutoff by screen edge*/
     public static final double SPAWN_MARGIN = 40.0;
 
-    /** How much faster each destroyed asteroid makes the level, as a fraction (FR 4). */
+    /** How much faster each destroyed asteroid makes the level. */
     public static final double RAMP_PER_ASTEROID = 0.02;
 
-    /** The most the level can speed up, as a fraction (0.5 means 50% faster). */
+    /** The most the level can speed up. */
     public static final double MAX_RAMP = 0.2;
 
     /**
@@ -64,6 +56,11 @@ public class GameLoop {
     /** A free Mega Blast never triggers with fewer falling asteroids than this. */
     public static final int PITY_MIN_ASTEROIDS = 2;
 
+     /** Seconds after a free Mega Blast before another can be given. This prevents the game from giving 
+      * too many which trivializes gameplay.
+     */
+    public static final double PITY_COOLDOWN_SECONDS = 20.0;
+
     /**
      * During the boss fight asteroids are the player's ammunition, so they
      * spawn this much more often (0.5 means twice as often).
@@ -74,14 +71,11 @@ public class GameLoop {
     public static final double BOSS_FIGHT_SPEED_FACTOR = 1.15;
 
     /**
-     * If no power-up has appeared by the time this fraction of a level's
-     * required asteroids has spawned, the next asteroid carries one, so every
-     * level (except the tutorial) has at least one power-up.
+     * If no power-up has appeared by the time half of a level's threshold asteroid's are destroyed,
+     * then one is guaranteed to spawn on the next. This is to ensure at least one power up
+     * spawns per level.
      */
     public static final double GUARANTEED_POWER_UP_POINT = 0.5;
-
-    /** Seconds after a free Mega Blast before another can be given. */
-    public static final double PITY_COOLDOWN_SECONDS = 20.0;
 
     /**
      * Fewest falling asteroids kept on screen during the boss fight, so a
@@ -90,7 +84,7 @@ public class GameLoop {
      */
     public static final int BOSS_FIGHT_MIN_ON_SCREEN = 3;
 
-    /** Where the boss sits, in pixels from the top of the screen. */
+    /** Where the boss sits, in pixels, from the top of the screen. */
     public static final double BOSS_Y = 120.0;
 
     /** The level being played. */
@@ -102,13 +96,13 @@ public class GameLoop {
     /** The word source for new asteroids. */
     private final WordBank wordBank;
 
-    /** Random numbers for spawn position and power-ups. */
+    /** Random numbers for spawn position of asteroids and power-up chance. Suggested by Claude*/
     private final Random random;
 
     /** The score, typing speed and errors for this attempt. */
     private final Score score;
 
-    /** The width of the play area in pixels. */
+    /** The width of the play area in pixels. Mentioned by Claude */
     private final double screenWidth;
 
     /** The y position where the planet's surface begins. */
@@ -123,10 +117,10 @@ public class GameLoop {
     /** The fewest falling asteroids kept on screen on the chosen difficulty. */
     private final int minOnScreen;
 
-    /** The chance that a new asteroid carries a power-up on the chosen difficulty. */
+    /** The chance that a new asteroid carries a power-up on the chosen difficulty. Suggested by Claude. */
     private final double powerUpChance;
 
-    /** Whether a free Mega Blast can be given on the chosen difficulty. */
+    /** Whether a free Mega Blast can be given on the chosen difficulty. Disabled only on Hardcore, can be altered in the future. Recommended by Claude as we were uncertain which difficulties we wanted it for.*/
     private final boolean pityEnabled;
 
     /** The asteroids currently on screen. */
@@ -135,13 +129,13 @@ public class GameLoop {
     /** The power-ups the player holds and Slow Time. */
     private final PowerUpInventory powerUps = new PowerUpInventory();
 
-    /** The boss, or null if this is not a boss level. */
+    /** The boss. */
     private final Boss boss;
 
-    /** The asteroid the player is typing, or null if none is locked. */
+    /** The asteroid the player is typing, or null if none is locked. Suggested by Claude*/
     private Asteroid target;
 
-    /** The current phase of the level. */
+    /** The current phase of the level. Suggested by Claude. */
     private GameState state;
 
     /** Seconds since the last asteroid spawned. */
@@ -171,10 +165,10 @@ public class GameLoop {
     /** How many Grapeshot blasts have gone off, so the UI can spot a new one. */
     private int grapeshotBlasts;
 
-    /** Where the last Grapeshot blast went off. */
+    /** Where the last Grapeshot blast went off (x-value). Suggested by Claude. */
     private double lastBlastX;
 
-    /** Where the last Grapeshot blast went off. */
+    /** Where the last Grapeshot blast went off (y-value). Suggested by Claude. */
     private double lastBlastY;
 
     /**
@@ -194,7 +188,7 @@ public class GameLoop {
     }
 
     /**
-     * Creates a game loop with a chosen random source, so tests can repeat a game.
+     * Creates a game loop with a chosen random source, so tests can repeat a game. Assisted in implementation by Claude.
      *
      * @param level       the level to play
      * @param difficulty  the player's difficulty, which scales asteroid speed and boss health
@@ -282,7 +276,7 @@ public class GameLoop {
     /**
      * Handles one key press. Letters type the targeted word, keys 1 to 3
      * use a power-up, and 0 pauses or resumes (FR 23). Other keys are
-     * ignored. Only 0 works while paused.
+     * ignored. Only 0 works while paused. Assisted by Claude in implementation.
      *
      * @param key the character the player typed
      * @return true if the key did something (a correct letter, a used
@@ -296,7 +290,7 @@ public class GameLoop {
             return false;
         }
         if (key >= '1' && key <= '3') {
-            return activatePowerUp(key - '0');
+            return activatePowerUp(Character.getNumericValue(key));
         }
         if (!Character.isLetter(key)) {
             return false;
@@ -309,7 +303,7 @@ public class GameLoop {
     /**
      * Uses the power-up bound to a number key (1 Slow Time, 2 Grapeshot,
      * 3 Mega Blast). A power-up is not spent if it cannot be used right now,
-     * if Slow Time is already running, or if Grapeshot is already armed.
+     * if Slow Time is already running, or if Grapeshot is already armed. Assited by Claude.
      *
      * @param key the number key pressed, 1 to 3
      * @return true if a power-up was used
@@ -386,6 +380,7 @@ public class GameLoop {
     /**
      * Spawns a new asteroid each time the spawn interval passes. On a normal
      * level, no more are spawned once the ones on screen are enough to clear it.
+     * Generated by Claude.
      *
      * @param deltaSeconds the time since the last frame, in seconds
      */
@@ -449,7 +444,7 @@ public class GameLoop {
     }
 
     /**
-     * Returns how many falling asteroids trigger a free Mega Blast.
+     * Returns how many falling asteroids trigger a free Mega Blast. Generated by Claude.
      *
      * @return the threshold, at least PITY_MIN_ASTEROIDS and above the on-screen minimum
      */
@@ -460,6 +455,7 @@ public class GameLoop {
     /**
      * Gives a free Mega Blast when the screen is nearly full, the player has
      * none, and the cooldown has run out. Not in the tutorial, which cannot be lost.
+     * Method generated by Claude.
      *
      * @param deltaSeconds the time since the last frame, in seconds
      */
@@ -519,7 +515,7 @@ public class GameLoop {
     /**
      * Creates one asteroid at the top of the screen with a random word, a
      * size that matches the word's length, a random x position and,
-     * sometimes, a power-up.
+     * sometimes, a power-up. Method generated by Claude.
      */
     private void spawnAsteroid() {
         String word = level.isTutorial()
@@ -640,7 +636,7 @@ public class GameLoop {
 
     /**
      * Types one letter. With no target, it locks onto the asteroid closest
-     * to the planet whose word starts with the letter.
+     * to the planet whose word starts with the letter. Method generated by Claude.
      *
      * @param c the lower case letter typed
      * @return true if the letter was correct
@@ -675,7 +671,7 @@ public class GameLoop {
     }
 
     /**
-     * Finds the asteroid closest to the planet whose word starts with a letter.
+     * Finds the asteroid closest to the planet whose word starts with a letter. I really struggled understanding how to do this, so it was generated by Claude.
      *
      * @param c the lower case letter typed
      * @return the asteroid, or null if none matches
@@ -715,7 +711,7 @@ public class GameLoop {
      * Grapeshot's blast: every asteroid within {@link PowerUp#GRAPESHOT_RADIUS}
      * of the typed asteroid is destroyed and scores points. During the boss
      * fight they fly at the boss instead, so they damage it. The typed
-     * asteroid itself is handled by the caller as usual.
+     * asteroid itself is handled by the caller as usual. Assisted by Claude in creation.
      *
      * @param center the asteroid the player just finished typing
      */
