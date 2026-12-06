@@ -1,4 +1,3 @@
- 
 # Meteor Strike
 
 **Team 1 · Fall 2026 · CS2212, Western University**
@@ -106,43 +105,48 @@ This uses the compiled game and opens the **METEOR STRIKE** window. If you have 
    * A console warning such as "Unsupported JavaFX configuration: classes were loaded from 'unnamed module'" is harmless.
    * You can also run the game from the Maven tool window: **Plugins → javafx → javafx:run**.
 
-### Where the game saves
+### Files the game needs, and where it saves
 
-Everything is saved in a folder called **`data`** inside the folder the game is started from. That is the project folder for both options above. The game creates the folder the first time it runs.
+Everything the game loads is included in the project:
+
+* `src/main/resources/sprites/` holds the asteroid images (`asteroid_1.png`, `asteroid_2.png`, `asteroid_3.png`).
+* `src/main/resources/words/words.txt` is the word list for every level.
+* `data/` holds the **example save data** (see section 5).
+
+The game does not use a database. Everything is saved as JSON files in the **`data`** folder inside the folder the game is started from. That is the project folder for both options above. If the folder is missing, the game creates an empty one.
 
 ```
 data\
-  settings.json          parent password
+  settings.json          parent / teacher password
   highscores.json        top 10 for each level
-  players\<username>\    credentials.json, progress.json, statistics.json
+  players\<username>\    credentials.json   login, parental controls, time limit, play hours
+                         progress.json      current level, levels cleared, best scores, settings
+                         statistics.json    WPM, accuracy, errors, words typed, time played, ...
 ```
 
-To start again from nothing (no accounts, no parent password), close the game and delete the `data` folder.
+Playing changes these files. To go back to the example data, copy the `data` folder from the submitted zip again, or run `git checkout -- data` in the repository. To start from nothing (no accounts, no parent password), close the game and delete the `data` folder.
 
 ---
 
-## 5. Accounts and passwords
+## 5. Accounts and passwords (example data)
 
-**There are no built-in accounts and no default parent password.** The game starts with an empty `data` folder, and you create everything yourself:
+The `data` folder already contains a parent password and two players with saved progress and statistics:
+
+| Account | Username | Password | What is saved |
+|---|---|---|---|
+| Parent / teacher | (no username) | `teach` | the parent password |
+| Player **with** parental controls | `kid1` | `typ!ng#1` | Easy difficulty; levels 1–3 cleared, level 4 unlocked; best scores 248, 735 and 1,410 (total 2,393); 152 words typed, best WPM 31, accuracy 94%, 21 minutes played, 3 titans defeated; a 60-minute daily play-time limit |
+| Player **without** parental controls | `kid2` | `typ!ng#2` | Normal difficulty; level 1 cleared, level 2 unlocked; best score 330; 33 words typed, best WPM 21, accuracy 92% |
+
+Both players also appear on the level 1 high-score table, and `kid1` on levels 2 and 3.
+
+You can create more accounts with **LOG IN → CREATE ACCOUNT**. Because a parent password exists, the popup asks for **Parent password (required)**: enter `teach`. The rules are:
 
 * **Player passwords** need **6 or more characters, at least 1 number and at least 2 symbols** (for example `!@#`).
 * **The parent / teacher password** needs **4 or more characters**.
 * Usernames cannot be blank, cannot use `/ \ : * ? " < > |` or `..`, and are case-insensitive (`Kid1` and `kid1` are the same account).
 
-For marking, we suggest:
-
-| Account | Username | Password |
-|---|---|---|
-| Parent / teacher | (no username) | `teach` |
-| Player with parental controls | `kid1` | `typ!ng#1` |
-| Player without parental controls | `kid2` | `typ!ng#2` |
-
-To set these up from an empty `data` folder:
-
-1. Start the game. On the main menu choose **LOG IN → CREATE ACCOUNT**.
-2. Enter `kid1` and `typ!ng#1` twice. Tick **Enable parental controls** and enter `teach` in **New parent password**. Click **CREATE**. This also sets the parent password.
-3. Choose **CREATE ACCOUNT** again for `kid2` / `typ!ng#2`, leaving the box unticked. Because a parent password now exists, the popup asks for **Parent password (required)**: enter `teach`.
-4. Log in as `kid1` or `kid2`.
+If you start from an empty `data` folder instead, the first account you create can set the parent password: tick **Enable parental controls** and fill in **New parent password**. You can also set it from **PARENT / TEACHER** on the main menu.
 
 ---
 
@@ -248,10 +252,10 @@ A player whose account has parental controls also needs the parent password to c
 
 ## 8. Notes for the TA
 
-* **Fastest way to check everything:** create the accounts in section 5, then:
-  1. Log in as `kid1` and play the tutorial and level 1 on Easy.
-  2. Open the parent menu with `teach`.
-* **You do not need to play every level to see later planets.** To unlock them quickly, close the game and edit `data\players\kid1\progress.json`: set `"currentLevel": 5` and `"completedLevels": [1, 2, 3, 4]`.
+* **Fastest way to check everything** with the example data (section 5):
+  1. Log in as `kid1`. Look at STATS & SETTINGS → LIFETIME, SELECT LEVEL (levels 1–3 cleared) and HIGH SCORES, then play the tutorial or a level.
+  2. Log out and open **PARENT / TEACHER** with `teach` to see both players, their progress and `kid1`'s time limit.
+* **To see the last planets without playing every level,** close the game and edit `data\players\kid1\progress.json`: set `"currentLevel": 5` and `"completedLevels": [1, 2, 3, 4]`.
 * **To test the time limit quickly,** set a 1-minute DAILY limit for a player, play one level, then try to start another.
 * **The parent password also works as a player's password on the LOG IN screen.** A parent or teacher can open any player's account with it.
 * **If a save file is damaged,** the game does not crash. That file's data starts again from empty (for example progress back to level 1); if a player's `credentials.json` is damaged, that account can no longer log in.
