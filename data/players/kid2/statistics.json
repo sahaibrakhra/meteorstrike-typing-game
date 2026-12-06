@@ -1,0 +1,14 @@
+{
+  "averageWpm": 18.9,
+  "peakWpm": 21.4,
+  "accuracy": 91.7,
+  "errorCount": 12,
+  "wordsTyped": 33,
+  "timePlayed": 420,
+  "highestLevel": 1,
+  "bossesDefeated": 1,
+  "boostersUsed": 1,
+  "levelPeakWpm": {
+    "1": 21.4
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "levels": {
+    "1": [
+      {
+        "username": "kid2",
+        "score": 330
+      },
+      {
+        "username": "kid1",
+        "score": 248
+      }
+    ],
+    "2": [
+      {
+        "username": "kid1",
+        "score": 735
+      }
+    ],
+    "3": [
+      {
+        "username": "kid1",
+        "score": 1410
+      }
+    ]
+  },
+  "defaults": {}
+}

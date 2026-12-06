@@ -1,0 +1,18 @@
+{
+  "difficulty": "NORMAL",
+  "currentLevel": 4,
+  "completedLevels": [
+    1,
+    2,
+    3
+  ],
+  "levelHighScores": {
+    "1": 248,
+    "2": 735,
+    "3": 1410
+  },
+  "settings": {
+    "soundEnabled": true,
+    "musicEnabled": true
+  }
+}

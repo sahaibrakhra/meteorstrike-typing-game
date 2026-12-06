@@ -1,0 +1,14 @@
+{
+  "difficulty": "MEDIUM",
+  "currentLevel": 2,
+  "completedLevels": [
+    1
+  ],
+  "levelHighScores": {
+    "1": 330
+  },
+  "settings": {
+    "soundEnabled": true,
+    "musicEnabled": true
+  }
+}
