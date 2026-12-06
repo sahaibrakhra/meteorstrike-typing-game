@@ -53,6 +53,8 @@ public class Statistics {
      * Average WPM and accuracy are weighted by time played, so longer
      * sessions count more.
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @param level the level that was played
      * @param wpm the words per minute for this session
      * @param sessionAccuracy the accuracy for this session, from 0 to 100

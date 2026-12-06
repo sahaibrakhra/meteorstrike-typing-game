@@ -129,6 +129,8 @@ public class JsonDataRepository implements DataRepository {
      * Gets the usernames of every saved account by looking at the
      * players folder.
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @return the usernames in alphabetical order
      */
     @Override
@@ -147,6 +149,8 @@ public class JsonDataRepository implements DataRepository {
     /**
      * Renames an account by renaming its folder and updating the username
      * in its credentials file, so the old username no longer works.
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param oldUsername the current username
      * @param newUsername the new username
@@ -238,6 +242,8 @@ public class JsonDataRepository implements DataRepository {
      * a folder name, or that could point outside the data folder, are
      * rejected (NFR-14).
      *
+     * Written with the help of AI (Claude by Anthropic).
+     *
      * @param username the account's username
      * @return the account's folder
      * @throws IllegalArgumentException if the username is empty or unsafe
@@ -270,6 +276,8 @@ public class JsonDataRepository implements DataRepository {
     /**
      * Reads a JSON file into an object. A corrupt file is treated the same
      * as a missing one so the game does not crash (NFR-26).
+     *
+     * Written with the help of AI (Claude by Anthropic).
      *
      * @param <T> the type of object to read
      * @param file the file to read
