@@ -3,8 +3,11 @@ package meteorstrike.logic;
  * Represents the planet the player defends. The planet has a shield made of
  * bars, and it is destroyed when none remain. This class only tracks state;
  * deciding what happens when the planet is destroyed is up to GameEngine.
+ * 
+ * Claude suggested some of the methods, but did not implement any of them.
  *
  * @author Ettore Woods
+ * 
  */
 public class Planet {
     /** Shield bars left. */

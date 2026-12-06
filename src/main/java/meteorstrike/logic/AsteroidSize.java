@@ -2,9 +2,7 @@ package meteorstrike.logic;
 
 /**
  * The size categories of an asteroid. Each size is worth a different number
- * of points (FR 80-82) and removes a different number of shield bars when it
- * hits the planet. An asteroid's size comes from its word's length, so
- * longer words are drawn bigger and score more: up to
+ * of point: small is least, then medium, with maximum given from big.
  * {@value #SMALL_MAX_LETTERS} letters is small, up to
  * {@value #MEDIUM_MAX_LETTERS} is medium, and longer is big.
  *
@@ -43,7 +41,7 @@ public enum AsteroidSize {
 
     /**
      * Picks the size for an asteroid carrying a word: 1 to 5 letters is
-     * small, 6 to 8 medium, and 9 or more big.
+     * small, 6 to 8 is medium, and 9 or more is big.
      *
      * @param word the asteroid's word
      * @return the matching size

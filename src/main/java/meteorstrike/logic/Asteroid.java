@@ -3,12 +3,8 @@ package meteorstrike.logic;
 /**
  * Represents one falling asteroid (issue #8). An asteroid carries a word,
  * falls toward the planet, and tracks how many letters of its word the player
- * has typed. During a boss fight it can be redirected toward the boss instead
+ * has typed. During a boss fight, it can be redirected toward the boss instead
  * of being destroyed.
- *
- * <p>Screen coordinates follow the JavaFX convention: x grows to the right and
- * y grows downward. This class has no JavaFX dependencies.</p>
- *
  *
  * @author Ettore Woods
  */
@@ -52,6 +48,8 @@ public class Asteroid {
 
     /**
      * Creates an asteroid at the top of the screen.
+     * 
+     * Claude assisted in finalizing the constructor.
      *
      * @param word     the word engraved on the asteroid
      * @param size     the size category

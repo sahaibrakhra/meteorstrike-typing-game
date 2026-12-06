@@ -1,15 +1,12 @@
 package meteorstrike.logic;
 
 /**
- * Tracks the score, typing speed and errors for one level attempt (issue #8).
+ * Tracks the score, typing speed and errors for one level attempt.
  * The game engine feeds it events (asteroid destroyed, correct or incorrect
  * keystroke, time passing) and reads back the live values for the status bar.
  * When the level ends, {@link #createSummary()} produces the final results.
  *
- * <p>This class has no JavaFX dependencies. Lifetime statistics are handled
- * separately by {@code Statistics}.</p>
- *
- * <p>Some functionality in this file were suggested by Claude but NOT implemented by Claude.</p>
+ * <p>Some functionality in this file were suggested and informed by Claude but NOT implemented by Claude.</p>
  *
  * @author Ettore Woods
  */
